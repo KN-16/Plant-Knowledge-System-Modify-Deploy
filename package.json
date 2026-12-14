@@ -11,7 +11,7 @@
     "seed": "node seed.js",
     "seed:destroy": "node seed.js -d",
     "prebuild": "python3 -m pip install gdown==5.2.0 --break-system-packages",
-    "build": "python3 -m gdown 1j7sqXUXuXfX-KUD7SZ9DsBJUINNefo1E -O uploads.zip && unzip -qo uploads.zip -d ./"
+    "build": "python3 -m gdown 1otOlmDobks8meVx8xCKCpgQ5i484S5C4 -O uploads.zip && unzip -qo uploads.zip -d ./"
   },
   "engines": {
     "node": ">=22"
