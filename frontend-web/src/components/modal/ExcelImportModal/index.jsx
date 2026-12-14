@@ -17,16 +17,18 @@ const ExcelImportModal = ({ show, onHide, onSuccess, type }) => {
       const res = await api.post(`/${type}/import`, formData);
       onHide();
 
-      let htmlMsg = `Thành công: <b>${res.data.success}</b><br/>Lỗi: <b class="text-danger">${res.data.fail}</b>`;
-      if (res.data.errorFileUrl) {
-        htmlMsg += `<br/><br/><a href="http://localhost:3000${res.data.errorFileUrl}" class="btn btn-sm btn-danger">Tải file lỗi</a>`;
-      }
+      const errorFileUrl = res.data.errorFileUrl;
+      const downloadPath = typeof errorFileUrl === "string" &&
+        /^\/uploads\/[a-z0-9_/-]+\.xlsx$/i.test(errorFileUrl) ? errorFileUrl : null;
 
-      Swal.fire({
-        title: "Kết quả Import",
-        html: htmlMsg,
+      const result = await Swal.fire({
+        title: "Kết quả nhập Excel",
+        text: "Thành công: " + res.data.success + " · Lỗi: " + res.data.fail,
         icon: res.data.fail > 0 ? "warning" : "success",
+        showDenyButton: Boolean(downloadPath),
+        denyButtonText: "Tải file lỗi",
       });
+      if (result.isDenied && downloadPath) window.location.assign(downloadPath);
       onSuccess();
     } catch (error) {
       Swal.fire("Lỗi", "Import thất bại", "error");
@@ -45,7 +47,7 @@ const ExcelImportModal = ({ show, onHide, onSuccess, type }) => {
           <i className="fa fa-info-circle me-2"></i>
           Vui lòng sử dụng file mẫu chuẩn.{" "}
           <a
-            href={`http://localhost:3000/uploads/format-excel-data/${type}_template.xlsx`}
+            href={`/uploads/format-excel-data/${type}_template.xlsx`}
             download
             className="fw-bold"
           >
@@ -74,7 +76,7 @@ const ExcelImportModal = ({ show, onHide, onSuccess, type }) => {
         <Button variant="secondary" onClick={onHide} disabled={loading}>
           Hủy
         </Button>
-        <Button variant="success" onClick={handleImport} disabled={loading}>
+        <Button variant="success" onClick={handleImport} disabled={loading || !file}>
           {loading ? "Đang import..." : "Bắt đầu Import"}
         </Button>
       </Modal.Footer>

@@ -3,13 +3,12 @@ import {
   loginUser,
   refreshToken,
   logoutUser,
-  createInitialAdmin,
   getMe,
   updateMyProfile,
   changeMyPassword,
 } from "../controllers/authController.js";
 
-import { loginValidator } from "../utils/validators.js";
+import { loginValidator, passwordChangeValidator, profileValidator } from "../utils/validators.js";
 
 import handleValidationErrors from "../middleware/validationMiddleware.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
@@ -25,9 +24,8 @@ router.post(
 );
 router.post("/refresh", refreshToken);
 router.post("/logout", requireAuth, logoutUser);
-router.post("/create-initial-admin", createInitialAdmin);
 router.get("/me", requireAuth, getMe);
-router.put("/profile", requireAuth, updateMyProfile);
-router.put("/change-password", requireAuth, changeMyPassword);
+router.put("/profile", requireAuth, profileValidator, handleValidationErrors, updateMyProfile);
+router.put("/change-password", requireAuth, passwordChangeValidator, handleValidationErrors, changeMyPassword);
 
 export default router;

@@ -918,7 +918,7 @@ export const getTaxonomyList = async (req, res) => {
           Sequelize.literal(`(
             SELECT COUNT(*) FROM "taxonomy_images" AS "img"
             WHERE "img"."id_entity" = "${targetModel.name}"."${idField}"
-            AND "img"."rank" = '${display_rank}'
+            AND "img"."rank" = ${targetModel.sequelize.escape(display_rank)}
           )`),
           direction,
         ],
@@ -1039,7 +1039,7 @@ export const getCompareDataTaxonomy = async (req, res) => {
     if (!ids)
       return res.status(400).json({ message: "Danh sách ID đối chiếu trống." });
 
-    const idArray = ids.split(",").map(Number);
+    const idArray = ids;
     const currentRank = rank || "species";
 
     let targetModel;

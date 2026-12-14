@@ -51,14 +51,19 @@ export const createAccount = async (req, res) => {
   try {
     // Dữ liệu từ form gửi lên có chứa `password_hash` dạng plain text
     // Hook `beforeCreate` trong Model Account sẽ tự động Hash nó
-    const newAccount = await Account.create(req.body);
+    const { username, email, password_hash, full_name, phone_number, address, role, status } = req.body;
+    const newAccount = await Account.create({
+      username, email, password_hash, full_name, phone_number, address, role, status,
+    });
+    const data = newAccount.toJSON();
+    delete data.password_hash;
 
     return res
       .status(201)
       .json({
         success: true,
         message: "Tạo tài khoản thành công!",
-        data: newAccount,
+        data,
       });
   } catch (error) {
     // Bắt lỗi Unique (Trùng email/username) từ Sequelize
@@ -70,7 +75,7 @@ export const createAccount = async (req, res) => {
           message: "Username hoặc Email đã tồn tại trong hệ thống.",
         });
     }
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: "Không thể cập nhật tài khoản. Kiểm tra dữ liệu đã nhập." });
   }
 };
 
@@ -108,7 +113,7 @@ export const updateAccount = async (req, res) => {
           message: "Email này đã được sử dụng bởi tài khoản khác.",
         });
     }
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: "Không thể cập nhật tài khoản. Kiểm tra dữ liệu đã nhập." });
   }
 };
 
@@ -132,7 +137,7 @@ export const updatePassword = async (req, res) => {
       .status(200)
       .json({ success: true, message: "Đổi mật khẩu thành công" });
   } catch (error) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: "Không thể cập nhật tài khoản. Kiểm tra dữ liệu đã nhập." });
   }
 };
 
@@ -155,7 +160,7 @@ export const toggleStatus = async (req, res) => {
       .status(200)
       .json({ success: true, message: "Cập nhật trạng thái thành công" });
   } catch (error) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: "Không thể cập nhật tài khoản. Kiểm tra dữ liệu đã nhập." });
   }
 };
 
@@ -176,6 +181,6 @@ export const deleteAccount = async (req, res) => {
       .status(200)
       .json({ success: true, message: "Đã xóa tài khoản thành công" });
   } catch (error) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: "Không thể cập nhật tài khoản. Kiểm tra dữ liệu đã nhập." });
   }
 };

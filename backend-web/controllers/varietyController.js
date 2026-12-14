@@ -304,7 +304,7 @@ export const saveVariety = async (req, res, next) => {
     // --- HỦY GIAO DỊCH (ROLLBACK) ---
     if (t) await t.rollback();
     console.error("Error saving variety:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: "Không thể lưu dữ liệu mẫu vật." });
   }
 };
 
