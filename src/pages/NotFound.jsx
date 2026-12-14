@@ -1,19 +1,21 @@
-import React from 'react';
-import { Container, Button } from 'react-bootstrap';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { FaHome, FaUserShield, FaExclamationTriangle } from 'react-icons/fa';
+import { useLocale } from "../i18n/useLocale";
+import React from "react";
+import { Container, Button } from "react-bootstrap";
+import { useLocation, useNavigate } from "react-router-dom";
+import { FaHome, FaUserShield, FaExclamationTriangle } from "react-icons/fa";
 
 const NotFound = () => {
+  const { t } = useLocale();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isAdmin = location.pathname.startsWith('/admin');
+  const isAdmin = location.pathname.startsWith("/admin");
 
   const handleBack = () => {
     if (isAdmin) {
-      navigate('/admin');
+      navigate("/admin");
     } else {
-      navigate('/');
+      navigate("/");
     }
   };
 
@@ -23,11 +25,9 @@ const NotFound = () => {
         <FaExclamationTriangle size={80} className="text-warning mb-4" />
 
         <h1 className="display-1 fw-bold">404</h1>
-        <h3>Không tìm thấy trang</h3>
+        <h3>{t("Không tìm thấy trang")}</h3>
 
-        <p className="text-muted mb-5">
-          Đường dẫn bạn truy cập không tồn tại hoặc đã bị xóa.
-        </p>
+        <p className="text-muted mb-5">{t("Đường dẫn bạn truy cập không tồn tại hoặc đã bị xóa.")}</p>
 
         <Button
           variant={isAdmin ? "dark" : "primary"}
@@ -37,14 +37,10 @@ const NotFound = () => {
         >
           {isAdmin ? (
             <>
-              <FaUserShield className="me-2" />
-              Về trang quản trị
-            </>
+              <FaUserShield className="me-2" />{t("Về trang quản trị")}</>
           ) : (
             <>
-              <FaHome className="me-2" />
-              Về trang chủ
-            </>
+              <FaHome className="me-2" />{t("Về trang chủ")}</>
           )}
         </Button>
       </Container>
