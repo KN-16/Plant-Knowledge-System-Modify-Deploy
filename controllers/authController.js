@@ -89,7 +89,7 @@ const refreshToken = asyncHandler(async (req, res) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET, { algorithms: ["HS256"] });
 
     const user = await Account.findByPk(decoded.account_id);
 
@@ -124,28 +124,6 @@ const logoutUser = asyncHandler(async (req, res) => {
   });
 });
 
-/* =====================================================
-   API tạo Admin đầu tiên (chạy 1 lần)
-===================================================== */
-const createInitialAdmin = asyncHandler(async (req, res) => {
-  const exists = await Account.findOne({ where: { username: "admin" } });
-
-  if (exists) {
-    return res.status(400).json({ message: "Admin đã tồn tại" });
-  }
-
-  await Account.create({
-    username: "admin",
-    email: "admin@system.com",
-    password_hash: "123456", // hook sẽ hash
-    role: "admin",
-    full_name: "Super Admin",
-    status: "active",
-  });
-
-  res.status(201).json({ message: "Admin created successfully" });
-});
-
 const getMe = asyncHandler(async (req, res) => {
   const user = await Account.findByPk(req.user.account_id, {
     attributes: { exclude: ["password_hash", "createdAt", "updatedAt"] },
@@ -177,7 +155,7 @@ const updateMyProfile = async (req, res) => {
       .status(200)
       .json({ success: true, message: "Cập nhật thông tin thành công" });
   } catch (error) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: "Không thể cập nhật tài khoản" });
   }
 };
 
@@ -210,7 +188,7 @@ const changeMyPassword = async (req, res) => {
       .status(200)
       .json({ success: true, message: "Đổi mật khẩu thành công!" });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: "Không thể cập nhật tài khoản" });
   }
 };
 
@@ -218,7 +196,6 @@ export {
   loginUser,
   refreshToken,
   logoutUser,
-  createInitialAdmin,
   getMe,
   updateMyProfile,
   changeMyPassword,

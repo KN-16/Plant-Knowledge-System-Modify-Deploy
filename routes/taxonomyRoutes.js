@@ -3,7 +3,7 @@ import * as taxController from "../controllers/taxonomyController.js";
 import * as varController from "../controllers/varietyController.js";
 import { requireRole } from "../middleware/roleMiddleware.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import { uploadToDisk } from "../middleware/uploadMiddleware.js";
+import { uploadToDisk, validateUploadedImages } from "../middleware/uploadMiddleware.js";
 import { cleanupUploadedFilesOnError } from "../middleware/errorMiddleware.js";
 
 const router = express.Router();
@@ -34,6 +34,7 @@ router.post(
   "/varieties",
   requireAuth,
   uploadToDisk.array("images", 20),
+  validateUploadedImages,
   varController.saveVariety,
   cleanupUploadedFilesOnError,
 );
@@ -44,10 +45,11 @@ router.put(
   "/varieties/:id",
   requireAuth,
   uploadToDisk.array("images", 20),
+  validateUploadedImages,
   varController.saveVariety,
   cleanupUploadedFilesOnError,
 );
-router.delete("/varieties/:id", requireAuth, varController.deleteVariety);
+router.delete("/varieties/:id", requireAuth, requireRole("admin"), varController.deleteVariety);
 // Get provinces for distribution tab
 
 // GET list
@@ -67,7 +69,7 @@ router.put(
   taxController.updateItem,
 );
 // DELETE
-router.delete("/:type/:id", requireAuth, taxController.deleteItem);
+router.delete("/:type/:id", requireAuth, requireRole("admin"), taxController.deleteItem);
 // Fetch list without pagination
 router.get("/:type/all", taxController.fetchAllItems);
 

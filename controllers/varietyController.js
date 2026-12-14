@@ -11,12 +11,10 @@ import {
   Genus,
   Species,
 } from "../models/index.js";
-import { pushToQueue } from "../config/rabbitmq.js";
 import { deleteImage } from "../middleware/uploadMiddleware.js";
 import { UI_MAPPINGS } from "../models/enums.js";
 import { Op } from "sequelize";
 
-const enableTransaction = process.env.ENABLE_TRANSACTION === "true";
 
 // --- GET LIST ---
 export const getVarieties = async (req, res, next) => {
@@ -124,9 +122,9 @@ export const getVarietyDetail = async (req, res, next) => {
 
 // --- SAVE VARIETY (FIXED TRANSACTION) ---
 export const saveVariety = async (req, res, next) => {
-  const t = enableTransaction ? await sequelize.transaction() : null;
-
+  let t;
   try {
+    t = await sequelize.transaction();
     const varietyIdParam = req.params.id;
     const basicInfo = JSON.parse(req.body.basicInfo);
     const leafData = JSON.parse(req.body.leafData);
@@ -142,13 +140,17 @@ export const saveVariety = async (req, res, next) => {
 
     const files = req.files || [];
 
+    if (![distributions, deletedImages, imageMetadata, updatedExistingImages].every(Array.isArray) ||
+        imageMetadata.length !== files.length) {
+      throw Object.assign(new Error("Thông tin tệp hoặc mẫu vật không hợp lệ."), { status: 400 });
+    }
+
     let varietyId;
     if (varietyIdParam && varietyIdParam !== "undefined") {
-      await Variety.update(basicInfo, {
-        where: { variety_id: varietyIdParam },
-        transaction: t,
-      });
-      varietyId = varietyIdParam;
+      const variety = await Variety.findByPk(varietyIdParam, { transaction: t, lock: t.LOCK.UPDATE });
+      if (!variety) throw Object.assign(new Error("Không tìm thấy mẫu vật."), { status: 404 });
+      await variety.update(basicInfo, { transaction: t, fields: Object.keys(basicInfo).filter((field) => field !== "variety_id") });
+      varietyId = variety.variety_id;
     } else {
       const newVariety = await Variety.create(basicInfo, { transaction: t });
       varietyId = newVariety.variety_id;
@@ -161,7 +163,7 @@ export const saveVariety = async (req, res, next) => {
           transaction,
         });
         if (existing) {
-          await existing.update(data, { transaction });
+          await existing.update({ ...data, variety_id: varietyId }, { transaction });
         } else {
           await Model.create(
             { ...data, variety_id: varietyId },
@@ -188,7 +190,7 @@ export const saveVariety = async (req, res, next) => {
             status: dist.status,
             description: dist.description,
           },
-          { where: { distribution_id: dist.distribution_id }, transaction: t },
+          { where: { distribution_id: dist.distribution_id, variety_id: varietyId }, transaction: t },
         );
         currentDistIds.push(dist.distribution_id);
       } else {
@@ -213,40 +215,19 @@ export const saveVariety = async (req, res, next) => {
       transaction: t,
     });
 
-    if (deletedImages && deletedImages.length > 0) {
-      const imagesToDelete = await PlantImage.findAll({
-        where: { plant_image_id: deletedImages, variety_id: varietyId },
-        transaction: t,
-      });
-      for (let i = 0; i < imagesToDelete.length; i++) {
-        await deleteImage(imagesToDelete[i].url);
-      }
-      await PlantImage.destroy({
-        where: { plant_image_id: { [Op.in]: deletedImages } },
-        transaction: t,
-      });
+    const removedImages = [];
+    if (deletedImages.length) {
+      const where = { plant_image_id: { [Op.in]: deletedImages }, variety_id: varietyId };
+      const images = await PlantImage.findAll({ where, transaction: t });
+      removedImages.push(...images.map((image) => image.url));
+      await PlantImage.destroy({ where, transaction: t });
     }
 
-    let newlyAddedImageJobs = [];
-    if (updatedExistingImages && updatedExistingImages.length > 0) {
-      for (const imgData of updatedExistingImages) {
-        // Sửa lỗi logic: update trả về số dòng ảnh hưởng, không trả về object record
-        await PlantImage.update(
-          { is_standard: imgData.is_standard },
-          { where: { plant_image_id: imgData.plant_image_id }, transaction: t },
-        );
-        // Tìm lại record để kiểm tra cnn_feature_vector
-        const imgCheck = await PlantImage.findByPk(imgData.plant_image_id, {
-          transaction: t,
-        });
-        if (
-          imgCheck &&
-          imgCheck.is_standard === true &&
-          imgCheck.cnn_feature_vector === null
-        ) {
-          newlyAddedImageJobs.push(imgCheck);
-        }
-      }
+    for (const image of updatedExistingImages) {
+      await PlantImage.update(
+        { is_standard: image.is_standard },
+        { where: { plant_image_id: image.plant_image_id, variety_id: varietyId }, transaction: t },
+      );
     }
 
     let resolvedBgImageId = isNaN(bgImageId) ? null : parseInt(bgImageId);
@@ -271,9 +252,6 @@ export const saveVariety = async (req, res, next) => {
       if (meta.temp_id === bgImageId) {
         resolvedBgImageId = newImg.plant_image_id;
       }
-      if (newImg.is_standard) {
-        newlyAddedImageJobs.push(newImg);
-      }
     }
 
     await PlantImage.update(
@@ -284,17 +262,12 @@ export const saveVariety = async (req, res, next) => {
     if (resolvedBgImageId) {
       await PlantImage.update(
         { is_background: true },
-        { where: { plant_image_id: resolvedBgImageId }, transaction: t },
+        { where: { plant_image_id: resolvedBgImageId, variety_id: varietyId }, transaction: t },
       );
     }
 
-    // --- ĐÓNG GIAO DỊCH (COMMIT) ---
-    if (t) await t.commit();
-
-    // // Đẩy vào hàng đợi sau khi đã commit thành công
-    // for (const imgRecord of newlyAddedImageJobs) {
-    //     pushToQueue(imgRecord);
-    // }
+    await t.commit();
+    await Promise.all(removedImages.map(deleteImage));
 
     return res.status(200).json({
       success: true,
@@ -303,18 +276,20 @@ export const saveVariety = async (req, res, next) => {
     });
   } catch (error) {
     // --- HỦY GIAO DỊCH (ROLLBACK) ---
-    if (t) await t.rollback();
-    console.error("Error saving variety:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    if (t && !t.finished) await t.rollback();
+    if (error instanceof SyntaxError) {
+      return next(Object.assign(new Error("Dữ liệu mẫu vật sai định dạng."), { status: 400 }));
+    }
+    return next(error);
   }
 };
 
 // --- DELETE VARIETY (FIXED TRANSACTION) ---
 export const deleteVariety = async (req, res) => {
   const { id } = req.params;
-  const t = enableTransaction ? await sequelize.transaction() : null;
-
+  let t;
   try {
+    t = await sequelize.transaction();
     if (!id || isNaN(id)) {
       if (t) await t.rollback();
       return res
@@ -322,7 +297,7 @@ export const deleteVariety = async (req, res) => {
         .json({ success: false, message: "ID không hợp lệ" });
     }
 
-    const variety = await Variety.findByPk(id, { transaction: t });
+    const variety = await Variety.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!variety) {
       if (t) await t.rollback();
       return res
@@ -341,23 +316,20 @@ export const deleteVariety = async (req, res) => {
       where: { variety_id: id },
       transaction: t,
     });
-    for (const image of images) {
-      await deleteImage(image.url);
-    }
-
     await PlantImage.destroy({ where: { variety_id: id }, transaction: t });
     await Variety.destroy({ where: { variety_id: id }, transaction: t });
 
     // --- ĐÓNG GIAO DỊCH (COMMIT) ---
-    if (t) await t.commit();
+    await t.commit();
+    await Promise.all(images.map((image) => deleteImage(image.url)));
 
     return res
       .status(200)
       .json({ success: true, message: "Xóa dữ liệu thành công" });
   } catch (error) {
     // --- HỦY GIAO DỊCH (ROLLBACK) ---
-    if (t) await t.rollback();
-    console.error("Error deleting variety:", error);
+    if (t && !t.finished) await t.rollback();
+    console.error("Error deleting variety:", error.name);
     return res
       .status(500)
       .json({ success: false, message: "Lỗi hệ thống khi xóa dữ liệu" });
