@@ -14,6 +14,16 @@ docker compose ps
 
 Open `http://localhost` or the deployment host's address. Set `HTTP_PORT` in `.env` to change the published port. Verify backend readiness at `/api/public/health` on the same address. The backend authenticates with PostgreSQL on startup and serves the existing schema without running a migration or seed.
 
+## English plant data
+
+For a newly configured database, load the bilingual botanical glossary and the source-verified English common names after starting the backend.
+
+```sh
+docker compose exec -T backend node scripts/seed-english-terms.js
+```
+
+From the local `backend-web` directory, run `npm run seed:english` to use the root `.env`. The seed inserts glossary entries and fills missing English common names for the exact scientific names in the script. Running it again preserves existing names and glossary edits.
+
 ## Existing book scans
 
 The book scans are stored in `backend-web/uploads.zip` and tracked with Git LFS. Keep this archive in the repository until the scans have been migrated to a free S3 bucket and verified in PlantDB.

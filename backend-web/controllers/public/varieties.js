@@ -1,3 +1,4 @@
+import { addVarietyNames } from "./commonNames.js";
 import { Op } from "sequelize";
 import {
   sequelize,
@@ -11,6 +12,7 @@ import {
   PlantImage,
   Distribution,
   Province,
+  CommonName,
 } from "../../models/index.js";
 
 export const getPublicVarietiesList = async (req, res, next) => {
@@ -32,10 +34,7 @@ export const getPublicVarietiesList = async (req, res, next) => {
       genus_id,
       species_id,
 
-      // Đặc điểm sinh học
-      life_form,
-      is_flowering,
-      is_fruiting,
+      variant_type,
 
       // Hình thái Lá
       leaf_type,
@@ -70,50 +69,25 @@ export const getPublicVarietiesList = async (req, res, next) => {
     // -------------------------------------------------------------
     const whereCondition = {};
 
-    // Thêm điều kiện sinh học trực tiếp vào Variety
-    if (life_form) whereCondition.life_form = life_form;
-    if (is_flowering)
-      whereCondition.is_flowering = is_flowering === "true" ? true : false;
-    if (is_fruiting)
-      whereCondition.is_fruiting = is_fruiting === "true" ? true : false;
+    if (variant_type && variant_type !== "all") whereCondition.variant_type = variant_type;
 
-    if (search && search.trim() !== "") {
-      const searchTerm = `%${search.trim()}%`;
-
-      // Mặc định luôn tìm ở bảng Variety
-      let searchConditions = [
-        { variety_name: { [Op.iLike]: searchTerm } },
-        { common_name: { [Op.iLike]: searchTerm } },
-        { code: { [Op.iLike]: searchTerm } },
-        { distinctive_feature: { [Op.iLike]: searchTerm } },
+    if (search?.trim()) {
+      const searchTerm = search.trim().replace(/[\\%_]/g, (character) => "\\" + character);
+      const contains = { [Op.iLike]: "%" + searchTerm + "%" };
+      const matchingNames = await CommonName.findAll({
+        attributes: ["id_entity"],
+        where: { rank: "variety", name: contains },
+        group: ["id_entity"],
+        raw: true,
+      });
+      whereCondition[Op.or] = [
+        { scientific_name: contains },
+        { canonical_name: contains },
+        { code: contains },
+        { description: contains },
+        { uses: contains },
+        { variety_id: { [Op.in]: matchingNames.map(({ id_entity }) => id_entity) } },
       ];
-
-      // // Loại trừ thông minh: Chỉ tìm ở cấp bậc chưa được chọn bởi Filter
-      // if (!species_id) {
-      //     searchConditions.push(
-      //         { '$Species.scientific_name$': { [Op.iLike]: searchTerm } },
-      //         { '$Species.vietnamese_name$': { [Op.iLike]: searchTerm } },
-      //         { '$Species.synonyms$': { [Op.iLike]: searchTerm } },
-      //         { '$Species.other_names$': { [Op.iLike]: searchTerm } },
-      //         { '$Species.uses$': { [Op.iLike]: searchTerm } }
-      //     );
-      // }
-
-      // if (!genus_id && !species_id) {
-      //     searchConditions.push(
-      //         { '$Species.Genus.scientific_name$': { [Op.iLike]: searchTerm } },
-      //         { '$Species.Genus.vietnamese_name$': { [Op.iLike]: searchTerm } }
-      //     );
-      // }
-
-      // if (!family_id && !genus_id && !species_id) {
-      //     searchConditions.push(
-      //         { '$Species.Genus.Family.scientific_name$': { [Op.iLike]: searchTerm } },
-      //         { '$Species.Genus.Family.vietnamese_name$': { [Op.iLike]: searchTerm } }
-      //     );
-      // }
-
-      whereCondition[Op.or] = searchConditions;
     }
 
     // -------------------------------------------------------------
@@ -131,17 +105,20 @@ export const getPublicVarietiesList = async (req, res, next) => {
     // A. Lọc Taxonomy (Họ, Chi, Loài) - Luôn include để lấy dữ liệu hiển thị
     const speciesInclude = {
       model: Species,
-      attributes: ["species_id", "scientific_name", "vietnamese_name"],
+      attributes: ["species_id", "scientific_name"],
+      required: Boolean(species_id || genus_id || family_id),
       where: {},
       include: [
         {
           model: Genus,
           attributes: ["genus_id", "scientific_name"],
+          required: Boolean(genus_id || family_id),
           where: {},
           include: [
             {
               model: Family,
-              attributes: ["family_id", "scientific_name", "vietnamese_name"],
+              attributes: ["family_id", "scientific_name"],
+              required: Boolean(family_id),
               where: {},
             },
           ],
@@ -265,10 +242,10 @@ export const getPublicVarietiesList = async (req, res, next) => {
     switch (sort) {
       case "name_asc":
         // nulls last để đẩy các cây không có common_name (null) xuống dưới cùng
-        orderCondition = [["common_name", "ASC NULLS LAST"]];
+        orderCondition = [["scientific_name", "ASC"]];
         break;
       case "name_desc":
-        orderCondition = [["common_name", "DESC NULLS LAST"]];
+        orderCondition = [["scientific_name", "DESC"]];
         break;
       case "view_count_desc":
         orderCondition = [["view_count", "DESC"]];
@@ -317,7 +294,7 @@ export const getPublicVarietiesList = async (req, res, next) => {
       attributes: attributesConfig,
       limit: parseInt(limit),
       offset: parseInt(offset),
-      order: orderCondition,
+      order: [...orderCondition, ["variety_id", "ASC"]],
       distinct: true, // Rất quan trọng: Bắt buộc dùng khi có include 1-N (Leaf, Flower, Distribution) để count() không bị sai
     });
 
@@ -331,6 +308,7 @@ export const getPublicVarietiesList = async (req, res, next) => {
       return data;
     });
 
+    await addVarietyNames(formattedRows);
     res.json({
       data: formattedRows,
       pagination: {
@@ -366,7 +344,7 @@ export const getCompareVarieties = async (req, res, next) => {
       ],
     });
 
-    res.json(varieties);
+    res.json(await addVarietyNames(varieties.map((item) => item.toJSON())));
   } catch (error) {
     next(error);
   }
@@ -406,7 +384,8 @@ export const getVarietyDetail = async (req, res, next) => {
         .json({ success: false, message: "Không tìm thấy dữ liệu" });
     }
 
-    res.status(200).json({ success: true, data: variety });
+    const [data] = await addVarietyNames([variety.toJSON()]);
+    res.status(200).json({ success: true, data });
   } catch (error) {
     console.error("Lỗi lấy chi tiết:", error);
     next(error);

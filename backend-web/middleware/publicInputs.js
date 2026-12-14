@@ -1,3 +1,5 @@
+import { RAW_ENUMS } from "../models/enums.js";
+
 const ranks = new Set(["phylum", "class", "order", "family", "genus", "species", "variety"]);
 const sorts = new Set(["name_asc", "name_desc", "view_count_asc", "view_count_desc", "image_count_asc", "image_count_desc"]);
 const pickers = new Set(["default", "family", "genus", "species", "all"]);
@@ -18,6 +20,16 @@ const rules = {
   model_get: (value) => pickers.has(value),
   lang_priority: (value) => value.split(",").every((language) => languages.has(language)),
   search: (value) => value.length <= 120,
+  variant_type: (value) => value === "all" || RAW_ENUMS.VARIANT_TYPE.includes(value),
+  species_type: (value) => value === "all" || RAW_ENUMS.SPECIES_TYPE.includes(value),
+  leaf_type: (value) => RAW_ENUMS.LEAF_TYPE.includes(value),
+  leaf_shape: (value) => RAW_ENUMS.LEAF_SHAPE.includes(value),
+  leaf_margin: (value) => RAW_ENUMS.LEAF_MARGIN.includes(value),
+  leaf_arrangement: (value) => RAW_ENUMS.LEAF_ARRANGEMENT.includes(value),
+  stem_type: (value) => RAW_ENUMS.STEM_TYPE.includes(value),
+  stem_surface: (value) => RAW_ENUMS.STEM_SURFACE.includes(value),
+  inflorescence: (value) => RAW_ENUMS.INFLORESCENCE.includes(value),
+  dist_status: (value) => RAW_ENUMS.DISTRIBUTION_STATUS.includes(value),
   ...Object.fromEntries(ids.map((field) => [field, (value) => integer(value, 1, 2_147_483_647)])),
   ...Object.fromEntries(
     ["book_volume", "book_page_from", "book_page_to", "flower_petal_count"]

@@ -1,3 +1,4 @@
+import { indexCommonNames, loadCommonNames } from "./commonNames.js";
 import { Op, Sequelize } from "sequelize";
 import {
   Phylum,
@@ -27,69 +28,10 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
       ? req.query.lang_priority.split(",")
       : ["vie"];
 
-    const get_vietnamese_name = async (
-      targets,
-      langPriority = ["vie", "eng", "other"],
-    ) => {
-      // 1. Chuẩn hóa dữ liệu đầu vào luôn luôn thành dạng Mảng để xử lý đồng nhất
-      const targetList = Array.isArray(targets) ? targets : [targets];
-
-      // Lọc bỏ các mục rỗng không có ID để tránh phát sinh lỗi cú pháp SQL
-      const validTargets = targetList.filter((t) => t.ids && t.ids.length > 0);
-
-      // Tạo sẵn cấu trúc Map rỗng trả về để tránh lỗi crash undefined ở các bước map sau
-      const resultMap = {};
-      targetList.forEach((t) => {
-        resultMap[t.rank] = {};
-      });
-
-      if (validTargets.length === 0) return resultMap;
-
-      // 2. Xây dựng ma trận điều kiện Op.or kết hợp chặt chẽ cặp [rank + id_entity]
-      const orConditions = validTargets.map((t) => ({
-        rank: t.rank,
-        id_entity: { [Op.in]: t.ids },
-      }));
-
-      // 3. Thực thi đúng 1 truy vấn duy nhất.
-      // Tận dụng ORDER BY tầng DB (primary DESC) giúp bản ghi ưu tiên luôn nằm đầu tiên trên RAM
-      const commonNames = await CommonName.findAll({
-        where: {
-          [Op.or]: orConditions,
-          lang: { [Op.in]: langPriority },
-        },
-        order: [
-          ["primary", "DESC"],
-          ["id", "ASC"],
-        ],
-        raw: true,
-      });
-
-      // 4. Triển khai giải thuật Fallback đa ngôn ngữ hiệu năng cao trực tiếp trên RAM
-      validTargets.forEach((target) => {
-        const { rank, ids } = target;
-
-        ids.forEach((id) => {
-          // Lọc nhanh khoên vùng các tên gọi thuộc về thực thể hiện tại
-          const entityNames = commonNames.filter(
-            (cn) => cn.rank === rank && cn.id_entity === id,
-          );
-          let resolvedName = "";
-
-          // Duyệt tuyến tính qua mảng ngôn ngữ theo mức độ ưu tiên chỉ định
-          for (const lang of langPriority) {
-            const matchedRecord = entityNames.find((cn) => cn.lang === lang);
-            if (matchedRecord) {
-              // Nhờ câu lệnh ORDER BY của DB, bản ghi tìm thấy đầu tiên luôn là primary chuẩn xác nhất
-              resolvedName = matchedRecord.name;
-              break; // Thoát vòng lặp ngôn ngữ ngay khi tìm thấy mức ưu tiên cao nhất
-            }
-          }
-          resultMap[rank][id] = resolvedName;
-        });
-      });
-
-      return resultMap;
+    const getNames = (targets) => {
+      const list = Array.isArray(targets) ? targets : [targets];
+      const byRank = Object.fromEntries(list.map(({ rank, ids }) => [rank, new Set(ids)]));
+      return loadCommonNames(byRank, [...new Set([...langPriority, "eng"])]);
     };
 
     // CASE 1: ĐIỀU HƯỚNG TẢI DỮ LIỆU CỐT LÕI MẶC ĐỊNH (Ngành, Lớp, Bộ) -> Gọi 1 Request CommonName
@@ -130,26 +72,28 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
       ]);
 
       // Gộp mảng chỉ định nhiều rank truy vấn DB duy nhất một lượt
-      const nameMaps = await get_vietnamese_name(
+      const nameMaps = await getNames(
         [
           { rank: "phylum", ids: phyla.map((p) => p.phylum_id) },
           { rank: "class", ids: classes.map((c) => c.class_id) },
           { rank: "order", ids: orders.map((o) => o.order_id) },
         ],
-        langPriority,
-      );
+        );
 
       const formattedPhyla = phyla.map((p) => ({
         ...p,
-        vietnamese_name: nameMaps.phylum[p.phylum_id] || "",
+        vietnamese_name: nameMaps("phylum", p.phylum_id, langPriority),
+        english_name: nameMaps("phylum", p.phylum_id, ["eng"]),
       }));
       const formattedClasses = classes.map((c) => ({
         ...c,
-        vietnamese_name: nameMaps.class[c.class_id] || "",
+        vietnamese_name: nameMaps("class", c.class_id, langPriority),
+        english_name: nameMaps("class", c.class_id, ["eng"]),
       }));
       const formattedOrders = orders.map((o) => ({
         ...o,
-        vietnamese_name: nameMaps.order[o.order_id] || "",
+        vietnamese_name: nameMaps("order", o.order_id, langPriority),
+        english_name: nameMaps("order", o.order_id, ["eng"]),
       }));
 
       return res.json([formattedPhyla, formattedClasses, formattedOrders]);
@@ -176,13 +120,13 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
         raw: true,
         nest: true,
       });
-      const nameMaps = await get_vietnamese_name(
+      const nameMaps = await getNames(
         { rank: "family", ids: families.map((f) => f.family_id) },
-        langPriority,
-      );
+        );
       const formattedFamilies = families.map((f) => ({
         ...f,
-        vietnamese_name: nameMaps.family[f.family_id] || "",
+        vietnamese_name: nameMaps("family", f.family_id, langPriority),
+        english_name: nameMaps("family", f.family_id, ["eng"]),
       }));
       return res.json(formattedFamilies);
     }
@@ -220,13 +164,13 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
         raw: true,
         nest: true,
       });
-      const nameMaps = await get_vietnamese_name(
+      const nameMaps = await getNames(
         { rank: "genus", ids: genera.map((g) => g.genus_id) },
-        langPriority,
-      );
+        );
       const formattedGenera = genera.map((g) => ({
         ...g,
-        vietnamese_name: nameMaps.genus[g.genus_id] || "",
+        vietnamese_name: nameMaps("genus", g.genus_id, langPriority),
+        english_name: nameMaps("genus", g.genus_id, ["eng"]),
       }));
       return res.json(formattedGenera);
     }
@@ -272,13 +216,13 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
         raw: true,
         nest: true,
       });
-      const nameMaps = await get_vietnamese_name(
+      const nameMaps = await getNames(
         { rank: "species", ids: species.map((s) => s.species_id) },
-        langPriority,
-      );
+        );
       const formattedSpecies = species.map((s) => ({
         ...s,
-        vietnamese_name: nameMaps.species[s.species_id] || "",
+        vietnamese_name: nameMaps("species", s.species_id, langPriority),
+        english_name: nameMaps("species", s.species_id, ["eng"]),
       }));
       return res.json(formattedSpecies);
     }
@@ -406,7 +350,7 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
         ]);
 
       // Gộp tất cả 6 tầng phả hệ thành 1 câu query Op.or duy nhất
-      const nameMaps = await get_vietnamese_name(
+      const nameMaps = await getNames(
         [
           { rank: "phylum", ids: phyla.map((p) => p.phylum_id) },
           { rank: "class", ids: classes.map((c) => c.class_id) },
@@ -415,33 +359,38 @@ export const getTaxonomyPageSmartSelectOptions = async (req, res) => {
           { rank: "genus", ids: genera.map((g) => g.genus_id) },
           { rank: "species", ids: species.map((s) => s.species_id) },
         ],
-        langPriority,
-      );
+        );
 
       return res.json([
         phyla.map((p) => ({
           ...p,
-          vietnamese_name: nameMaps.phylum[p.phylum_id] || "",
+          vietnamese_name: nameMaps("phylum", p.phylum_id, langPriority),
+          english_name: nameMaps("phylum", p.phylum_id, ["eng"]),
         })),
         classes.map((c) => ({
           ...c,
-          vietnamese_name: nameMaps.class[c.class_id] || "",
+          vietnamese_name: nameMaps("class", c.class_id, langPriority),
+          english_name: nameMaps("class", c.class_id, ["eng"]),
         })),
         orders.map((o) => ({
           ...o,
-          vietnamese_name: nameMaps.order[o.order_id] || "",
+          vietnamese_name: nameMaps("order", o.order_id, langPriority),
+          english_name: nameMaps("order", o.order_id, ["eng"]),
         })),
         families.map((f) => ({
           ...f,
-          vietnamese_name: nameMaps.family[f.family_id] || "",
+          vietnamese_name: nameMaps("family", f.family_id, langPriority),
+          english_name: nameMaps("family", f.family_id, ["eng"]),
         })),
         genera.map((g) => ({
           ...g,
-          vietnamese_name: nameMaps.genus[g.genus_id] || "",
+          vietnamese_name: nameMaps("genus", g.genus_id, langPriority),
+          english_name: nameMaps("genus", g.genus_id, ["eng"]),
         })),
         species.map((s) => ({
           ...s,
-          vietnamese_name: nameMaps.species[s.species_id] || "",
+          vietnamese_name: nameMaps("species", s.species_id, langPriority),
+          english_name: nameMaps("species", s.species_id, ["eng"]),
         })),
       ]);
     }
@@ -963,28 +912,9 @@ export const getTaxonomyList = async (req, res) => {
       }),
     ]);
 
+    const name = indexCommonNames(commonNames);
     const formattedData = rows.map((item) => {
       const itemId = item[idField];
-      const itemCommonNames = commonNames.filter(
-        (cn) => cn.id_entity === itemId,
-      );
-
-      const vieNames = itemCommonNames.filter((cn) => cn.lang === "vie");
-      const engNames = itemCommonNames.filter((cn) => cn.lang === "eng");
-      const otherNames = itemCommonNames.filter((cn) => cn.lang === "other");
-
-      const extractTopName = (namesArray) => {
-        if (namesArray.length === 0) return "";
-        const primary = namesArray.find((n) => n.primary === true);
-        return primary ? primary.name : namesArray[0].name;
-      };
-
-      const finalCommonName =
-        extractTopName(vieNames) ||
-        extractTopName(engNames) ||
-        extractTopName(otherNames) ||
-        "";
-
       const itemImages = taxonomyImages.filter(
         (img) => img.id_entity === itemId,
       );
@@ -1004,7 +934,8 @@ export const getTaxonomyList = async (req, res) => {
         code: item.code || `${codePrefix}-${String(itemId).padStart(4, "0")}`,
         scientific_name: item.scientific_name || "N/A",
         canonical_name: item.canonical_name || item.scientific_name || "N/A",
-        common_name: finalCommonName,
+        common_name: name(display_rank, itemId),
+        english_name: name(display_rank, itemId, ["eng"]),
         thumbnail: thumbnail,
         is_external_image: isExternalImage,
         current_rank: display_rank,
@@ -1220,24 +1151,18 @@ export const getCompareDataTaxonomy = async (req, res) => {
         }
       });
 
-      entitiesToQuery.forEach((e) => {
-        const itemCommonNames = commonNames.filter(
-          (cn) => cn.id_entity === e.id && cn.rank === e.rank,
-        );
-        const extractTopName = (arr) =>
-          arr.length === 0
-            ? ""
-            : arr.find((n) => n.primary === true)?.name || arr[0].name;
-        const finalCommonName =
-          extractTopName(itemCommonNames.filter((cn) => cn.lang === "vie")) ||
-          extractTopName(itemCommonNames.filter((cn) => cn.lang === "eng")) ||
-          extractTopName(itemCommonNames.filter((cn) => cn.lang === "other")) ||
-          "";
-
-        if (e.obj.setDataValue)
-          e.obj.setDataValue("common_name", finalCommonName);
-        else e.obj.common_name = finalCommonName;
-      });
+      const name = indexCommonNames(commonNames);
+      for (const { obj, rank, id } of entitiesToQuery) {
+        const common = name(rank, id);
+        const english = name(rank, id, ["eng"]);
+        if (obj.setDataValue) {
+          obj.setDataValue("common_name", common);
+          obj.setDataValue("english_name", english);
+        } else {
+          obj.common_name = common;
+          obj.english_name = english;
+        }
+      }
     }
 
     return res.status(200).json(results);

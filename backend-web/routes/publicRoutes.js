@@ -1,4 +1,5 @@
 import express from "express";
+import { getBotanicalTerms } from "../controllers/public/botanicalTerms.js";
 import { validateComparison, validatePublicId, validatePublicQuery } from "../middleware/publicInputs.js";
 import { getImagePreview } from "../controllers/public/imagePreview.js";
 import {
@@ -18,6 +19,7 @@ import {
 } from "../controllers/public/taxonomyLibrary.js";
 import {
   getTaxonomyDetail,
+  incrementTaxonomyView,
 } from "../controllers/public/taxonomyDetail.js";
 import {
   getTaxonomyTreeSmartSelectOptions,
@@ -26,12 +28,14 @@ import {
 const router = express.Router();
 
 router.get("/home-data", getHomeData);
+router.get("/botanical-terms", getBotanicalTerms);
 router.get("/varieties", validatePublicQuery, getPublicVarietiesList);
 router.post("/varieties/compare", validateComparison, getCompareVarieties);
 router.get("/taxonomy/smart-select-options", validatePublicQuery, getTaxonomyPageSmartSelectOptions);
 router.get("/taxonomy", validatePublicQuery, getTaxonomyList);
 router.post("/taxonomy/compare", validateComparison, getCompareDataTaxonomy);
 router.get("/taxonomy/detail/:id", validatePublicId, validatePublicQuery, getTaxonomyDetail);
+router.post("/taxonomy/detail/:id/view", validatePublicId, validatePublicQuery, incrementTaxonomyView);
 router.get("/taxonomy-tree", validatePublicQuery, getTaxonomyTree);
 router.get(
   "/taxonomy-tree/smart-select-options",

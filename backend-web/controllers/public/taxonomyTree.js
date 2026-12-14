@@ -1,3 +1,4 @@
+import { loadCommonNames } from "./commonNames.js";
 import { Op } from "sequelize";
 import {
   Phylum,
@@ -7,7 +8,6 @@ import {
   Genus,
   Species,
   Variety,
-  CommonName,
   TaxonomyImage,
   PlantImage,
 } from "../../models/index.js";
@@ -97,54 +97,21 @@ export const getTaxonomyTreeSmartSelectOptions = async (req, res) => {
       { array: species, idField: "species_id", rank: "species" },
     ];
 
-    const conditions = [];
-    entitiesConfig.forEach((cfg) => {
-      cfg.array.forEach((item) => {
-        conditions.push({ id_entity: item[cfg.idField], rank: cfg.rank });
-      });
-    });
-
-    let commonNames = [];
-    if (conditions.length > 0) {
-      commonNames = await CommonName.findAll({
-        where: {
-          [Op.or]: conditions,
-          lang: { [Op.in]: ["vie", "eng", "other"] },
-        },
-        order: [
-          ["primary", "DESC"],
-          ["id", "ASC"],
-        ],
-        raw: true,
-      });
-    }
-
-    const applyCommonNameFallback = (itemId, rank) => {
-      const matches = commonNames.filter(
-        (cn) => cn.id_entity === itemId && cn.rank === rank,
-      );
-      const topName = (list) => {
-        if (list.length === 0) return "";
-        const primary = list.find((n) => n.primary === true);
-        return primary ? primary.name : list[0].name;
-      };
-      return (
-        topName(matches.filter((c) => c.lang === "vie")) ||
-        topName(matches.filter((c) => c.lang === "eng")) ||
-        topName(matches.filter((c) => c.lang === "other")) ||
-        ""
-      );
-    };
+    const targets = Object.fromEntries(entitiesConfig.map(({ array, rank, idField }) =>
+      [rank, new Set(array.map((item) => item[idField]))],
+    ));
+    const optionName = await loadCommonNames(targets);
 
     // Format mảng map trả ra cấu trúc chuẩn cho Front-end SmartSelect
     const formatOptions = (list, idField, rank) =>
       list.map((item) => {
-        const vName = applyCommonNameFallback(item[idField], rank);
+        const vName = optionName(rank, item[idField]);
         return {
           value: item[idField],
           label: `${item.scientific_name} ${vName ? "- " + vName : ""}`,
           scientific_name: item.scientific_name,
           vietnamese_name: vName,
+          english_name: optionName(rank, item[idField], ["eng"]),
           // Giữ lại các trường quan hệ phả hệ phục vụ bộ lọc cascading tương tác ngược ở FE
           phylum_id:
             item.phylum_id ||
@@ -185,252 +152,154 @@ export const getTaxonomyTreeSmartSelectOptions = async (req, res) => {
   }
 };
 
-export const getTaxonomyTree = async (req, res) => {
+const hierarchy = [
+  { model: Phylum, rank: "phylum", children: "Classes" },
+  { model: Class, rank: "class", children: "Orders" },
+  { model: Order, rank: "order", children: "Families" },
+  { model: Family, rank: "family", children: "Genera" },
+  { model: Genus, rank: "genus", children: "Species" },
+  { model: Species, rank: "species", children: "Varieties" },
+];
+
+function attributesAt(index) {
+  const { rank } = hierarchy[index];
+  const attributes = [rank + "_id", "scientific_name", "code"];
+  if (index) attributes.push(hierarchy[index - 1].rank + "_id");
+  return attributes;
+}
+
+function parentsOf(index) {
+  if (index === 0) return [];
+  return [{
+    model: hierarchy[index - 1].model,
+    attributes: attributesAt(index - 1),
+    include: parentsOf(index - 1),
+  }];
+}
+
+async function loadTaxa(filters) {
+  const selected = hierarchy.findLastIndex(({ rank }) => filters[rank + "_id"]);
+  if (selected < 0) {
+    return Promise.all(hierarchy.map(({ model }, index) =>
+      model.findAll({ attributes: attributesAt(index), raw: true }),
+    ));
+  }
+
+  const rows = hierarchy.map(() => []);
+  const { model, rank } = hierarchy[selected];
+  const record = await model.findByPk(filters[rank + "_id"], {
+    attributes: attributesAt(selected),
+    include: parentsOf(selected),
+  });
+  if (!record) return rows;
+
+  let node = record.toJSON();
+  for (let index = selected; index >= 0 && node; index -= 1) {
+    const field = hierarchy[index].rank + "_id";
+    if (filters[field] && Number(filters[field]) !== node[field]) return hierarchy.map(() => []);
+    const parent = index ? hierarchy[index - 1].model.name : null;
+    const current = { ...node };
+    if (parent) delete current[parent];
+    rows[index] = [current];
+    node = parent ? node[parent] : null;
+  }
+
+  for (let index = selected + 1; index < hierarchy.length; index += 1) {
+    const parentId = hierarchy[index - 1].rank + "_id";
+    const ids = rows[index - 1].map((item) => item[parentId]);
+    if (!ids.length) break;
+    rows[index] = await hierarchy[index].model.findAll({
+      attributes: attributesAt(index),
+      where: { [parentId]: { [Op.in]: ids } },
+      raw: true,
+    });
+  }
+  return rows;
+}
+
+export async function getTaxonomyTree(req, res, next) {
   try {
-    const { phylum_id, class_id, order_id, family_id, genus_id, species_id } =
-      req.query;
+    const rows = await loadTaxa(req.query);
+    const targets = Object.fromEntries(hierarchy.map(({ rank }, index) =>
+      [rank, new Set(rows[index].map((row) => row[rank + "_id"]))],
+    ));
+    const conditions = Object.entries(targets)
+      .filter(([, ids]) => ids.size)
+      .map(([rank, ids]) => ({ rank, id_entity: { [Op.in]: [...ids] } }));
 
-    // 1. Lọc điều kiện động cho từng cấp
-    const wherePhylum = phylum_id ? { phylum_id } : {};
-    const whereClass = class_id ? { class_id } : {};
-    const whereOrder = order_id ? { order_id } : {};
-    const whereFamily = family_id ? { family_id } : {};
-    const whereGenus = genus_id ? { genus_id } : {};
-    const whereSpecies = species_id ? { species_id } : {};
+    const [taxonName, images, varieties] = await Promise.all([
+      loadCommonNames(targets),
+      conditions.length ? TaxonomyImage.findAll({
+        attributes: ["rank", "id_entity", "url", "is_external"],
+        where: { [Op.or]: conditions },
+        order: [["is_background", "DESC NULLS LAST"], ["createdAt", "DESC"]],
+        raw: true,
+      }) : [],
+      targets.species.size ? Variety.findAll({
+        attributes: ["variety_id", "scientific_name", "variant_type", "code", "species_id"],
+        where: { species_id: { [Op.in]: [...targets.species] } },
+        include: [{
+          model: PlantImage,
+          where: { is_background: true },
+          required: false,
+          limit: 1,
+          attributes: ["url"],
+        }],
+      }) : [],
+    ]);
 
-    // 2. Quét phẳng toàn bộ Database song song nhằm tránh nghẽn luồng dữ liệu liên kết
-    const [phyla, classes, orders, families, genera, species, varieties] =
-      await Promise.all([
-        Phylum.findAll({ where: wherePhylum, raw: true }),
-        Class.findAll({ where: whereClass, raw: true }),
-        Order.findAll({ where: whereOrder, raw: true }),
-        Family.findAll({ where: whereFamily, raw: true }),
-        Genus.findAll({ where: whereGenus, raw: true }),
-        Species.findAll({ where: whereSpecies, raw: true }),
-        Variety.findAll({
-          attributes: [
-            "variety_id",
-            "common_name",
-            "variety_name",
-            "variant_type",
-            "code",
-            "species_id",
-          ],
-          include: [
-            {
-              model: PlantImage,
-              where: { is_background: true },
-              required: false,
-              limit: 1,
-              attributes: ["url"],
-            },
-          ],
-        }),
-      ]);
-
-    // 3. Gom tụm toàn bộ ID để xử lý đa ngôn ngữ và kho tư liệu hình ảnh một lần duy nhất
-    const entitiesToQuery = [];
-    const collector = (array, idField, rank) => {
-      array.forEach((item) =>
-        entitiesToQuery.push({ id: item[idField], rank }),
-      );
-    };
-    collector(phyla, "phylum_id", "phylum");
-    collector(classes, "class_id", "class");
-    collector(orders, "order_id", "order");
-    collector(families, "family_id", "family");
-    collector(genera, "genus_id", "genus");
-    collector(species, "species_id", "species");
-
-    let commonNames = [];
-    let taxonomyImages = [];
-    if (entitiesToQuery.length > 0) {
-      const conditions = entitiesToQuery.map((e) => ({
-        id_entity: e.id,
-        rank: e.rank,
-      }));
-      [commonNames, taxonomyImages] = await Promise.all([
-        CommonName.findAll({
-          where: {
-            [Op.or]: conditions,
-            lang: { [Op.in]: ["vie", "eng", "other"] },
-          },
-          order: [["primary", "DESC"]],
-          raw: true,
-        }),
-        TaxonomyImage.findAll({
-          where: { [Op.or]: conditions },
-          order: [["is_background", "DESC"]],
-          raw: true,
-        }),
-      ]);
+    const varietyName = await loadCommonNames({
+      variety: new Set(varieties.map((item) => item.variety_id)),
+    });
+    const imageByTaxon = new Map();
+    for (const image of images) {
+      const key = image.rank + ":" + image.id_entity;
+      if (!imageByTaxon.has(key)) imageByTaxon.set(key, image);
     }
 
-    // Hàm helper xử lý Fallback tên gọi và ảnh Cover trên RAM
-    const enrichNodeData = (item, idField, rank) => {
-      const itemId = item[idField];
-      const matches = commonNames.filter(
-        (cn) => cn.id_entity === itemId && cn.rank === rank,
-      );
-      const extractTopName = (list) => {
-        if (list.length === 0) return "";
-        const p = list.find((n) => n.primary === true);
-        return p ? p.name : list[0].name;
-      };
-      const finalCommonName =
-        extractTopName(matches.filter((c) => c.lang === "vie")) ||
-        extractTopName(matches.filter((c) => c.lang === "eng")) ||
-        extractTopName(matches.filter((c) => c.lang === "other")) ||
-        "";
+    const levels = hierarchy.map(({ rank, children }, index) => new Map(rows[index].map((row) => {
+      const id = row[rank + "_id"];
+      const image = imageByTaxon.get(rank + ":" + id);
+      return [id, {
+        ...row,
+        [children]: [],
+        common_name: taxonName(rank, id),
+        english_name: taxonName(rank, id, ["eng"]),
+        thumbnail: image?.url ?? "/default-plant.png",
+        is_external_image: image?.is_external ?? true,
+      }];
+    })));
+    const orphans = { classes: [], orders: [], families: [], genera: [], species: [] };
 
-      const imgRecord = taxonomyImages.find(
-        (img) => img.id_entity === itemId && img.rank === rank,
-      );
-
-      return {
-        ...item,
-        common_name: finalCommonName,
-        thumbnail: imgRecord ? imgRecord.url : "/default-plant.png",
-        is_external_image: imgRecord ? imgRecord.is_external : true,
-      };
-    };
-
-    // Làm sạch và gán dữ liệu đa ngôn ngữ / ảnh cho từng node phẳng
-    const enrichedPhyla = phyla.map((i) =>
-      enrichNodeData(i, "phylum_id", "phylum"),
-    );
-    const enrichedClasses = classes.map((i) =>
-      enrichNodeData(i, "class_id", "class"),
-    );
-    const enrichedOrders = orders.map((i) =>
-      enrichNodeData(i, "order_id", "order"),
-    );
-    const enrichedFamilies = families.map((i) =>
-      enrichNodeData(i, "family_id", "family"),
-    );
-    const enrichedGenera = genera.map((i) =>
-      enrichNodeData(i, "genus_id", "genus"),
-    );
-    const enrichedSpecies = species.map((i) =>
-      enrichNodeData(i, "species_id", "species"),
-    );
-
-    const formattedVarieties = varieties.map((v) => ({
-      variety_id: v.variety_id,
-      common_name: v.common_name,
-      variety_name: v.variety_name,
-      variant_type: v.variant_type,
-      code: v.code,
-      species_id: v.species_id,
-      thumbnail: v.PlantImages?.[0]?.url || "/default-plant.png",
-    }));
-
-    // 4. THUẬT TOÁN ĐÓNG GÓI CÂY PHẢ HỆ VÀ PHÂN LOẠI NODE MỒ CÔI (ORPHAN NODES)
-    // Chuẩn bị mảng chứa các thực thể khuyết liên kết cha ở tầng Root
-    const orphanClasses = [];
-    const orphanOrders = [];
-    const orphanFamilies = [];
-    const orphanGenera = [];
-    const orphanSpecies = [];
-
-    // Lắp ráp từ Loài -> Biến thể
-    enrichedSpecies.forEach((sp) => {
-      sp.Varieties = formattedVarieties.filter(
-        (v) => v.species_id === sp.species_id,
-      );
-    });
-
-    // Lắp ráp từ Chi -> Loài
-    enrichedGenera.forEach((gn) => {
-      gn.Species = enrichedSpecies.filter((sp) => sp.genus_id === gn.genus_id);
-      // Nếu loài có genus_id không hợp lệ/không khớp, nó sẽ bị sót, ta gom vào danh sách kiểm soát
-    });
-    const matchedSpeciesIds = enrichedGenera.flatMap((gn) =>
-      gn.Species.map((s) => s.species_id),
-    );
-    enrichedSpecies.forEach((sp) => {
-      if (!matchedSpeciesIds.includes(sp.species_id)) {
-        sp.isOrphan = true;
-        orphanSpecies.push(sp);
+    for (const level of levels.slice(1).entries()) {
+      const [parentIndex, nodes] = level;
+      const { rank, children } = hierarchy[parentIndex];
+      for (const node of nodes.values()) {
+        const parent = levels[parentIndex].get(node[rank + "_id"]);
+        if (parent) parent[children].push(node);
+        else {
+          node.isOrphan = true;
+          orphans[children.toLowerCase()].push(node);
+        }
       }
-    });
+    }
 
-    // Lắp ráp từ Họ -> Chi
-    enrichedFamilies.forEach((fa) => {
-      fa.Genera = enrichedGenera.filter((gn) => gn.family_id === fa.family_id);
-    });
-    const matchedGenusIds = enrichedFamilies.flatMap((fa) =>
-      fa.Genera.map((g) => g.genus_id),
-    );
-    enrichedGenera.forEach((gn) => {
-      if (!matchedGenusIds.includes(gn.genus_id)) {
-        gn.isOrphan = true;
-        orphanGenera.push(gn);
-      }
-    });
+    for (const variety of varieties) {
+      const id = variety.variety_id;
+      levels.at(-1).get(variety.species_id)?.Varieties.push({
+        variety_id: id,
+        common_name: varietyName("variety", id),
+        english_name: varietyName("variety", id, ["eng"]),
+        variety_name: variety.scientific_name,
+        variant_type: variety.variant_type,
+        code: variety.code,
+        species_id: variety.species_id,
+        thumbnail: variety.PlantImages?.[0]?.url ?? "/default-plant.png",
+      });
+    }
 
-    // Lắp ráp từ Bộ -> Họ
-    enrichedOrders.forEach((ord) => {
-      ord.Families = enrichedFamilies.filter(
-        (fa) => fa.order_id === ord.order_id,
-      );
-    });
-    const matchedFamilyIds = enrichedOrders.flatMap((ord) =>
-      ord.Families.map((f) => f.family_id),
-    );
-    enrichedFamilies.forEach((fa) => {
-      if (!matchedFamilyIds.includes(fa.family_id)) {
-        fa.isOrphan = true;
-        orphanFamilies.push(fa);
-      }
-    });
-
-    // Lắp ráp từ Lớp -> Bộ
-    enrichedClasses.forEach((cl) => {
-      cl.Orders = enrichedOrders.filter((ord) => ord.class_id === cl.class_id);
-    });
-    const matchedOrderIds = enrichedClasses.flatMap((cl) =>
-      cl.Orders.map((o) => o.order_id),
-    );
-    enrichedOrders.forEach((ord) => {
-      if (!matchedOrderIds.includes(ord.order_id)) {
-        ord.isOrphan = true;
-        orphanOrders.push(ord);
-      }
-    });
-
-    // Lắp ráp từ Ngành -> Lớp
-    enrichedPhyla.forEach((phy) => {
-      phy.Classes = enrichedClasses.filter(
-        (cl) => cl.phylum_id === phy.phylum_id,
-      );
-    });
-    const matchedClassIds = enrichedPhyla.flatMap((phy) =>
-      phy.Classes.map((c) => c.class_id),
-    );
-    enrichedClasses.forEach((cl) => {
-      if (!matchedClassIds.includes(cl.class_id)) {
-        cl.isOrphan = true;
-        orphanClasses.push(cl);
-      }
-    });
-
-    return res.status(200).json({
-      success: true,
-      tree: enrichedPhyla, // Nhánh cây chuẩn mực bắt đầu từ Ngành gốc xuống
-      orphans: {
-        // Toàn bộ tập dữ liệu khuyết nhánh cha gom riêng để hiển thị nổi bật
-        classes: orphanClasses,
-        orders: orphanOrders,
-        families: orphanFamilies,
-        genera: orphanGenera,
-        species: orphanSpecies,
-      },
-    });
+    res.json({ success: true, tree: [...levels[0].values()], orphans });
   } catch (error) {
-    console.error("Lỗi xử lý sinh cấu trúc phả hệ tại getTaxonomyTree:", error);
-    return res
-      .status(500)
-      .json({ message: "Mô tơ máy chủ lỗi xây dựng bản đồ phả hệ." });
+    next(error);
   }
-};
+}

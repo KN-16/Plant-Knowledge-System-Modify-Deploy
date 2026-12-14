@@ -1,3 +1,4 @@
+import { indexCommonNames } from "./commonNames.js";
 import { Op } from "sequelize";
 import {
   Phylum,
@@ -229,19 +230,18 @@ export const getTaxonomyDetail = async (req, res) => {
         .map((cn) => ({ name: cn.name, isPrimary: cn.primary })),
     };
 
-    entitiesInChain.forEach((e) => {
-      const nodeNames = allCommonNames.filter(
-        (cn) => cn.id_entity == e.id && cn.rank === e.rank,
-      );
-      const fallback =
-        nodeNames.find((cn) => cn.lang === "vie")?.name ||
-        nodeNames.find((cn) => cn.lang === "eng")?.name ||
-        nodeNames.find((cn) => cn.lang === "other")?.name ||
-        "";
-      if (e.nodeRef.setDataValue)
-        e.nodeRef.setDataValue("common_name", fallback);
-      else e.nodeRef.common_name = fallback;
-    });
+    const name = indexCommonNames(allCommonNames);
+    for (const { nodeRef, rank, id: nodeId } of entitiesInChain) {
+      const common = name(rank, nodeId);
+      const english = name(rank, nodeId, ["eng"]);
+      if (nodeRef.setDataValue) {
+        nodeRef.setDataValue("common_name", common);
+        nodeRef.setDataValue("english_name", english);
+      } else {
+        nodeRef.common_name = common;
+        nodeRef.english_name = english;
+      }
+    }
 
     return res.status(200).json({
       entity,
@@ -257,3 +257,19 @@ export const getTaxonomyDetail = async (req, res) => {
     });
   }
 };
+
+const taxonomyModels = { phylum: Phylum, class: Class, order: Order, family: Family, genus: Genus, species: Species, variety: Variety };
+
+export async function incrementTaxonomyView(req, res, next) {
+  try {
+    const { rank = "species" } = req.query;
+    const model = taxonomyModels[rank];
+    await model.increment("view_count", {
+      by: 1,
+      where: { [rank + "_id"]: req.params.id },
+    });
+    res.sendStatus(204);
+  } catch (error) {
+    next(error);
+  }
+}

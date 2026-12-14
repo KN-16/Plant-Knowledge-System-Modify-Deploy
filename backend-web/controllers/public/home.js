@@ -1,3 +1,4 @@
+import { indexCommonNames } from "./commonNames.js";
 import { Op } from "sequelize";
 import {
   Phylum,
@@ -209,23 +210,7 @@ export const getHomeData = async (req, res, next) => {
       }),
     ]);
 
-    const extractCommonName = (id, rank) => {
-      const itemNames = commonNames.filter(
-        (cn) => cn.id_entity == id && cn.rank === rank,
-      );
-      const priorityLangs = ["vie", "eng", "other"];
-
-      for (const lang of priorityLangs) {
-        const matchedNames = itemNames.filter((cn) => cn.lang === lang);
-        if (matchedNames.length > 0) {
-          const primaryRecord = matchedNames.find(
-            (n) => n.primary === true || n.primary === "true",
-          );
-          return primaryRecord ? primaryRecord.name : matchedNames[0].name;
-        }
-      }
-      return "";
-    };
+    const name = indexCommonNames(commonNames);
 
     const extractImage = (id, rank) => {
       const image = images.filter(
@@ -250,7 +235,8 @@ export const getHomeData = async (req, res, next) => {
           scientific_name: json.scientific_name,
           view_count: json.view_count,
           canonical_name: json.canonical_name || "",
-          common_name: extractCommonName(json.species_id, "species"),
+          common_name: name("species", json.species_id),
+          english_name: name("species", json.species_id, ["eng"]),
           thumbnail: item_image.thumbnail || null,
           image_count: item_image.image_count || 0,
         };
@@ -265,7 +251,8 @@ export const getHomeData = async (req, res, next) => {
           rank: "variety",
           scientific_name: json.scientific_name,
           canonical_name: json.canonical_name || "",
-          common_name: extractCommonName(json.variety_id, "variety"),
+          common_name: name("variety", json.variety_id),
+          english_name: name("variety", json.variety_id, ["eng"]),
           thumbnail: item_image.thumbnail || null,
           image_count: item_image.image_count || 0,
         };
