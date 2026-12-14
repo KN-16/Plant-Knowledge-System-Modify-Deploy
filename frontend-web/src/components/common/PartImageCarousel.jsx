@@ -1,3 +1,4 @@
+import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
 import { Badge } from "react-bootstrap";
 import { FaSearchPlus } from "react-icons/fa";
@@ -69,7 +70,7 @@ const PartImageCarousel = ({
                 ⭐ Ảnh bìa
               </Badge>
             )}
-            <img
+            <PublicImage
               src={`${!img.is_external ? backendUrl : ""}${img.url}`}
               className="w-100 h-100 object-fit-cover transition-transform"
               alt="part"

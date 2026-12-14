@@ -1,3 +1,4 @@
+import PublicImage from "../PublicImage";
 import React from "react";
 import { Row, Col, Card, Badge, Button, Spinner } from "react-bootstrap";
 import { FaCheck, FaEye, FaImages } from "react-icons/fa";
@@ -60,7 +61,7 @@ const VarietyGrid = ({
                 style={{ height: "240px" }}
               >
                 {/* Ảnh nền chính */}
-                <Card.Img
+                <PublicImage
                   src={imgUrl}
                   className="h-100 w-100 transition-all hover-zoom"
                   style={{ objectFit: "cover" }}

@@ -1,3 +1,4 @@
+import PublicImage from "../../components/common/PublicImage";
 import React, { useState, useEffect } from "react";
 import {
   Container,
@@ -194,7 +195,10 @@ const VarietyDetailPage = () => {
                 className="bg-dark position-relative"
                 style={{ minHeight: "300px" }}
               >
-                <img
+                <PublicImage
+                  preview="cover"
+                  loading="eager"
+                  fetchPriority="high"
                   src={coverUrl}
                   className="w-100 h-100 object-fit-cover cursor-zoom-in"
                   alt="Cover"

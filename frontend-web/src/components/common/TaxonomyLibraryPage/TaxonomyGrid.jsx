@@ -1,4 +1,5 @@
 // export default SpeciesGrid;
+import PublicImage from "../PublicImage";
 import React from "react";
 import { Row, Col, Card, Badge, Button, Spinner } from "react-bootstrap";
 import { FaCheck, FaEye, FaImages, FaFingerprint } from "react-icons/fa";
@@ -83,7 +84,7 @@ const TaxonomyGrid = ({
                 className="position-relative cursor-pointer overflow-hidden"
                 style={{ height: "240px" }}
               >
-                <Card.Img
+                <PublicImage
                   src={imgUrl}
                   className="h-100 w-100 transition-all hover-zoom"
                   style={{ objectFit: "cover" }}

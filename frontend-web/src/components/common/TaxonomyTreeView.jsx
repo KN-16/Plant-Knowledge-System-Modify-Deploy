@@ -186,6 +186,7 @@
 // export default TaxonomyTreeView;
 
 // TaxonomyTreeView.jsx
+import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
 import { Badge, Modal, Card, Button } from "react-bootstrap";
 import {
@@ -309,7 +310,8 @@ const TaxonomyTreeView = ({
           </div>
 
           {/* Hình ảnh đại diện tí hon của Cấp Phân Vị */}
-          <img
+          <PublicImage
+            preview="icon"
             src={imgUrl}
             alt="cover"
             className="rounded-circle object-fit-cover shadow-sm me-2 border cursor-zoom"
@@ -516,7 +518,8 @@ const TaxonomyTreeView = ({
                                                                               >
                                                                                 •
                                                                               </span>
-                                                                              <img
+                                                                              <PublicImage
+                                                                                preview="icon"
                                                                                 src={
                                                                                   varImg
                                                                                 }

@@ -1,3 +1,4 @@
+import PublicImage from "../../components/common/PublicImage";
 import React, { useState, useEffect } from "react";
 import {
   Container,
@@ -252,6 +253,9 @@ const TaxonomyDetailPage = () => {
       ? pageImageObj.url
       : `${backendUrl}${pageImageObj.url}`
     : null;
+  const bookPreviewUrl = !pageImageObj?.is_external && pageImageObj?.url?.startsWith("/uploads/books/")
+    ? `${backendUrl}${pageImageObj.url.replace("/uploads/books/", "/uploads/book-previews/")}`
+    : bookScanUrl;
 
   const leafModelname =
     currentRank === "species" ? "MorphologyLeafSpecies" : "MorphologyLeaf";
@@ -290,7 +294,10 @@ const TaxonomyDetailPage = () => {
                 className="bg-dark overflow-hidden position-relative"
                 style={{ height: "320px" }}
               >
-                <img
+                <PublicImage
+                  preview="cover"
+                  loading="eager"
+                  fetchPriority="high"
                   src={coverUrl}
                   className="w-100 h-100 cursor-zoom-in transition-transform hover-zoom"
                   style={{ objectFit: "cover" }}
@@ -997,8 +1004,9 @@ const TaxonomyDetailPage = () => {
                                   onClick={() => setEnlargedImage(bookScanUrl)}
                                   title="Nhấp để xem bản scan độ phân giải cao"
                                 >
-                                  <img
-                                    src={bookScanUrl}
+                                  <PublicImage
+                                    src={bookPreviewUrl}
+                                    preview="icon"
                                     className="w-100 h-100 object-fit-cover transition-transform"
                                     alt="Bản scan sách thầy Hộ"
                                   />

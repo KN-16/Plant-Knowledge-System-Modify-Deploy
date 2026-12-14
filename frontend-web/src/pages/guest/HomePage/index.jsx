@@ -1,3 +1,4 @@
+import PublicImage from "../../../components/common/PublicImage";
 import React, { useState, useEffect } from "react";
 import {
   Container,
@@ -569,7 +570,8 @@ const HomePage = () => {
                 className="position-relative z-1 d-inline-block w-100"
                 style={{ maxWidth: "500px" }}
               >
-                <img
+                <PublicImage
+                  preview="about"
                   src="https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?q=80&w=1000&auto=format&fit=crop"
                   alt="About PlantDB"
                   className="img-fluid rounded-5 shadow-lg position-relative z-1 img-about-main"

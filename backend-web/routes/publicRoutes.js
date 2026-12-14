@@ -1,4 +1,5 @@
 import express from "express";
+import { getImagePreview } from "../controllers/public/imagePreview.js";
 import {
   getHomeData,
   checkHealth,
@@ -36,6 +37,7 @@ router.get(
   getTaxonomyTreeSmartSelectOptions,
 );
 router.get("/health", checkHealth);
+router.get("/image-preview", getImagePreview);
 router.get("/varieties/:id", getVarietyDetail);
 router.post("/varieties/:id/view", incrementViewCount);
 

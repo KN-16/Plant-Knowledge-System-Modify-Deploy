@@ -22,6 +22,12 @@ On the deployment host, run `git lfs pull --include="backend-web/uploads.zip"` a
 
 Set `PLANT_UPLOADS_DIR=./backend-web/uploads` in `.env` and recreate the backend with `docker compose up -d backend`. The container runs as UID 1000. The mounted files must be readable, and the directory must allow that user to create `images/` if it is absent.
 
+PlantDB serves a WebP preview up to 240 × 330 pixels for mounted book scans. Opening the preview loads the full-resolution scan for reading.
+
+## Remote catalog images
+
+Keep outbound HTTP and HTTPS available from the backend container to public image providers. PlantDB uses provider thumbnails when available. Other registered catalog images are resized to WebP by the backend and cached in memory for up to 24 hours. The first uncached preview depends on the original host's response time. Browsers can cache the resized response for one day.
+
 ## Run the source locally
 
 Use Node.js 22 or later. In `backend-web`, run `npm ci` and `npm run dev` to use the same root `.env`. In a second terminal in `frontend-web`, run `npm ci` and `npm run dev`. Vite proxies API and media requests to port 3000.

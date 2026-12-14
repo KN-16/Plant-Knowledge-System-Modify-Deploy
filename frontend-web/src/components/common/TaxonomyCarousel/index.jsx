@@ -1,3 +1,4 @@
+import PublicImage from "../PublicImage";
 import React from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
@@ -66,7 +67,7 @@ export default function TaxonomyCarousel({
               ? item.thumbnail.is_external
                 ? item.thumbnail.url
                 : `${apiUrl}${item.thumbnail.url}`
-              : "default-plant.png";
+              : "/default-plant.png";
 
             return (
               <SwiperSlide key={item.id}>
@@ -74,7 +75,7 @@ export default function TaxonomyCarousel({
                   className="carousel-image-wrapper"
                   onClick={() => handleItemClick(item.id)}
                 >
-                  <img
+                  <PublicImage
                     src={imageUrl}
                     alt={item.common_name}
                     className="carousel-image"

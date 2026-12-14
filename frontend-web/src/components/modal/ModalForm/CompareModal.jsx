@@ -1,3 +1,4 @@
+import PublicImage from "../../common/PublicImage";
 import React, { useState } from "react";
 import { Modal, Table, Button, Badge } from "react-bootstrap";
 import {
@@ -109,7 +110,7 @@ const CompareModal = ({
                     className="rounded-3 overflow-hidden shadow-sm mb-3 position-relative"
                     style={{ height: "160px" }}
                   >
-                    <img
+                    <PublicImage
                       src={
                         item.PlantImages?.length > 0
                           ? `${backendUrl}${item.PlantImages[0].url}`

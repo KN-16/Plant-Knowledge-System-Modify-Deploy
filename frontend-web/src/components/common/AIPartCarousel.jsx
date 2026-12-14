@@ -1,3 +1,4 @@
+import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
 import { Badge, Button } from "react-bootstrap";
 import { FaSearchPlus } from "react-icons/fa";
@@ -62,7 +63,7 @@ const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
               </Badge>
             )}
 
-            <img
+            <PublicImage
               src={`${backendUrl}${item.thumbnail}`}
               className="w-100 h-100 object-fit-cover transition-transform"
               alt="part"

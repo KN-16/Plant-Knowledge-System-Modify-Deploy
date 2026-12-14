@@ -1,5 +1,6 @@
 // export default SpeciesCompareModal;
 
+import PublicImage from "../../common/PublicImage";
 import React, { useState } from "react";
 import { Modal, Table, Button, Badge } from "react-bootstrap";
 import {
@@ -230,7 +231,7 @@ const TaxonomyCompareModal = ({
                         className="rounded-3 overflow-hidden shadow-sm mb-3 position-relative bg-light"
                         style={{ height: "140px" }}
                       >
-                        <img
+                        <PublicImage
                           src={imgUrl}
                           alt={item.scientific_name}
                           style={{
