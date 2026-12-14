@@ -6,8 +6,8 @@ const publicService = {
     return response.data;
   },
   // API Lấy danh sách kèm Filter
-  getVarietiesList: async (params) => {
-    const response = await api.get("/public/varieties", { params });
+  getVarietiesList: async (params, signal) => {
+    const response = await api.get("/public/varieties", { params, signal });
     return response.data;
   },
   // API Lấy dữ liệu So sánh
@@ -52,8 +52,8 @@ const publicService = {
     });
     return response.data;
   },
-  getTaxonomyList: async (params) => {
-    const response = await api.get("/public/taxonomy", { params });
+  getTaxonomyList: async (params, signal) => {
+    const response = await api.get("/public/taxonomy", { params, signal });
     return response.data;
   },
   getCompareDataTaxonomy: async (ids, rank) => {

@@ -28,9 +28,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import publicService from "../../../services/publicService";
 import "./HomePage.css";
-import TaxonomyCarousel from "../../../components/common/TaxonomyCarousel";
-import ImageSearchModal from "../../../components/modal/ImageSearchModal";
-import Swal from "sweetalert2";
+import LatestPlantsSection from "./LatestPlantsSection";
 
 const HomePage = () => {
   const navigate = useNavigate();
@@ -38,6 +36,7 @@ const HomePage = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [searchRank, setSearchRank] = useState("species"); // Mặc định tìm kiếm theo cấp bậc Loài
+  const [showGuide, setShowGuide] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [homeData, setHomeData] = useState({
@@ -55,8 +54,6 @@ const HomePage = () => {
     latestVarieties: [],
   });
 
-  const [showImageSearchModal, setShowImageSearchModal] = useState(false);
-
   useEffect(() => {
     const fetchHomeData = async () => {
       try {
@@ -72,17 +69,11 @@ const HomePage = () => {
   }, []);
 
   useEffect(() => {
-    if (location.hash) {
-      setTimeout(() => {
-        const element = document.getElementById(location.hash.replace("#", ""));
-        if (element) {
-          element.scrollIntoView({ behavior: "smooth" });
-        }
-      }, 100);
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }, [location]);
+    if (!location.hash) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({
+      behavior: "instant",
+    });
+  }, [location.hash]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -94,8 +85,8 @@ const HomePage = () => {
     }
   };
 
-  const handleImageSearch = () => {
-    // Tính năng đang phát triển
+  const handleImageSearch = async () => {
+    const { default: Swal } = await import("sweetalert2");
     Swal.fire({
       toast: true,
       position: "top-end",
@@ -105,7 +96,6 @@ const HomePage = () => {
       timer: 3500,
       timerProgressBar: true,
     });
-    // setShowImageSearchModal(true);
   };
 
   const handleTagClick = (tag) => {
@@ -125,17 +115,12 @@ const HomePage = () => {
       {/* 1. HERO SECTION */}
       <section
         className="hero-section position-relative d-flex flex-column align-items-center justify-content-center text-center"
-        style={{
-          background:
-            'linear-gradient(rgba(30, 70, 50, 0.85), rgba(20, 50, 35, 0.9)), url("/images/hero-bg.jpg") center/cover no-repeat',
-          padding: "100px 0 180px 0",
-        }}
       >
         <Container className="z-2">
           <Badge
             bg="warning"
             text="dark"
-            className="mb-4 px-4 py-2 text-uppercase rounded-pill fw-bold shadow-sm"
+            className="home-hero-label mb-4 px-4 py-2 text-uppercase rounded-pill fw-bold shadow-sm"
             style={{ letterSpacing: "1px" }}
           >
             <FaGlobeAsia className="me-2" /> Nền Tảng Dữ Liệu Thực Vật Học
@@ -160,11 +145,12 @@ const HomePage = () => {
           >
             <Form
               onSubmit={handleSearch}
-              className="w-100 d-flex align-items-center m-0"
+              className="home-search-form w-100 d-flex align-items-center m-0"
             >
               {/* <FaSearch className="text-muted ms-4 me-2 fs-5 d-none d-sm-block" /> */}
 
               <Form.Select
+                aria-label="Cấp phân loại"
                 value={searchRank}
                 onChange={(e) => setSearchRank(e.target.value)}
                 className="border-0 shadow-none fw-bold text-success bg-transparent pe-0 cursor-pointer"
@@ -182,7 +168,9 @@ const HomePage = () => {
               {/* <div className="vr mx-2 bg-secondary bg-opacity-25 d-none d-sm-block" style={{ height: '24px' }}></div> */}
 
               <Form.Control
-                placeholder="Nhập tên khoa học, danh pháp gốc, tên thường gọi hoặc mã hệ thống..."
+                type="search"
+                aria-label="Tên cây hoặc danh pháp"
+                placeholder="Tên cây, danh pháp hoặc mã hệ thống"
                 className="border-0 shadow-none py-2 px-1 fs-6 bg-transparent"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -191,7 +179,7 @@ const HomePage = () => {
                 variant="light"
                 className="rounded-circle text-success me-2 hover-bg-success-light flex-shrink-0"
                 onClick={handleImageSearch}
-                title="Tìm kiếm bằng Camera AI"
+                aria-label="Tìm kiếm bằng ảnh"
               >
                 <FaCamera size={19} />
               </Button>
@@ -229,12 +217,21 @@ const HomePage = () => {
               backdropFilter: "blur(16px)",
             }}
           >
-            <h6 className="text-warning fw-bolder mb-4 fs-6 d-flex align-items-center justify-content-center justify-content-sm-start text-uppercase tracking-wider">
+            <h6 className="text-warning fw-bolder mb-4 fs-6 d-none d-md-flex align-items-center justify-content-center justify-content-sm-start text-uppercase tracking-wider">
               <FaInfoCircle className="me-2 fs-5 text-warning" /> Cẩm Nang Hướng
               Dẫn Tra Cứu & Khai Thác Hệ Thống
             </h6>
 
-            <Row className="g-4">
+            <Button
+              variant="link"
+              className="d-md-none text-start text-warning text-decoration-none fw-bold p-0 w-100"
+              aria-expanded={showGuide}
+              aria-controls="home-search-guide"
+              onClick={() => setShowGuide(!showGuide)}
+            >
+              <FaInfoCircle className="me-2" /> Hướng dẫn tra cứu
+            </Button>
+            <Row id="home-search-guide" className={`g-4 d-md-flex ${showGuide ? "mt-1" : "d-none"}`}>
               {/* Ý 1: ĐỊNH HƯỚNG CẤP BẬC & ĐIỀU HƯỚNG NHANH */}
               <Col md={6} className="d-flex align-items-start">
                 <div className="bg-success bg-opacity-20 p-2.5 rounded-3 me-3 flex-shrink-0 text-success border border-success border-opacity-25">
@@ -631,45 +628,22 @@ const HomePage = () => {
         </Container>
       </section>
 
-      {/* 4. CAROUSEL 1: LOÀI THỰC VẬT MỚI NHẤT */}
-      <section className="pt-4 pb-2 bg-light border-top">
-        <Container>
-          {loading ? (
-            <div className="text-center py-5">
-              <Spinner animation="border" variant="success" />
-            </div>
-          ) : (
-            <TaxonomyCarousel
-              title="Loài Thực Vật Mới Cập Nhật"
-              subtitle="KHÁM PHÁ LOÀI"
-              data={homeData.latestSpecies}
-              type="species"
-            />
-          )}
-        </Container>
-      </section>
+      <LatestPlantsSection
+        className="pt-4 pb-2 bg-light"
+        title="Loài Thực Vật Mới Cập Nhật"
+        subtitle="KHÁM PHÁ LOÀI"
+        data={homeData.latestSpecies}
+        type="species"
+        loading={loading}
+      />
 
-      {/* 5. CAROUSEL 2: BIẾN THỂ VÀ GIỐNG MỚI NHẤT */}
-      <section className="py-4 pb-2 bg-white border-top">
-        <Container>
-          {loading ? (
-            <div className="text-center py-5">
-              <Spinner animation="border" variant="success" />
-            </div>
-          ) : (
-            <TaxonomyCarousel
-              title="Biến Thể Mới Cập Nhật"
-              subtitle="KHÁM PHÁ BIẾN THỂ"
-              data={homeData.latestVarieties}
-              type="variety"
-            />
-          )}
-        </Container>
-      </section>
-
-      <ImageSearchModal
-        show={showImageSearchModal}
-        onHide={() => setShowImageSearchModal(false)}
+      <LatestPlantsSection
+        className="py-4 pb-2 bg-white"
+        title="Biến Thể Mới Cập Nhật"
+        subtitle="KHÁM PHÁ BIẾN THỂ"
+        data={homeData.latestVarieties}
+        type="variety"
+        loading={loading}
       />
 
       {/* CSS NHÚNG PHÒNG VỆ CHỐNG TRÀN VÀ TỐI ƯU HOÀN HẢO CHO MOBILE */}
@@ -684,10 +658,6 @@ const HomePage = () => {
                 @media (max-width: 991.98px) {
                     .img-about-main { height: 360px !important; }
                     .mobile-floating { display: none !important; } /* Gỡ bỏ thành phần trôi nổi khuất tầm nhìn trên Mobile */
-                }
-                @media (max-width: 576px) {
-                    .search-bar-container { border-radius: 24px !important; padding: 10px !important; flex-wrap: wrap; }
-                    .search-bar-container select { width: 100% !important; margin-bottom: 8px; border-bottom: 1px solid #eee !important; }
                 }
             `}</style>
     </div>

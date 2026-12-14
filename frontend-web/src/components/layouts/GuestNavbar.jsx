@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
   Navbar,
   Container,
@@ -14,12 +14,9 @@ import {
   FaLeaf,
   FaSearch,
   FaCamera,
-  FaUserShield,
   FaBookOpen,
-  FaProjectDiagram,
   FaHome,
   FaInfoCircle,
-  FaAngleDown,
 } from "react-icons/fa";
 import {
   Link,
@@ -28,8 +25,6 @@ import {
   useLocation,
   createSearchParams,
 } from "react-router-dom";
-import ImageSearchModal from "../modal/ImageSearchModal";
-import Swal from "sweetalert2";
 
 const GuestNavbar = () => {
   const navigate = useNavigate();
@@ -37,35 +32,14 @@ const GuestNavbar = () => {
   const isHomePage = location.pathname === "/";
 
   const [searchValue, setSearchValue] = useState("");
-  const formRef = useRef(null);
-  const [showImageSearchModal, setShowImageSearchModal] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [searchRank, setSearchRank] = useState("species"); // Mặc định tìm kiếm theo cấp bậc Loài
-
-  // State kiểm soát trạng thái hiển thị đóng/mở của Dropdown Thư viện
-  const [showDropdown, setShowDropdown] = useState(false);
-
-  // useRef quản lý ID của bộ định thời giúp xử lý độ trễ chống mất menu khi hover nhanh
-  const timeoutRef = useRef(null);
-
-  // Xử lý sự kiện khi chuột rê vào vùng Dropdown
-  const handleMouseEnter = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-    setShowDropdown(true);
-  };
-
-  // Xử lý sự kiện khi chuột rời khỏi vùng Dropdown (Tạo độ trễ đệm 300ms mượt mà)
-  const handleMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => {
-      setShowDropdown(false);
-    }, 300);
-  };
 
   // Xử lý gửi từ khóa tìm kiếm tự do từ thanh điều hướng chính
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (searchValue.trim() !== "") {
+      setExpanded(false);
       navigate({
         pathname: "/taxonomy",
         search: createSearchParams({
@@ -78,8 +52,7 @@ const GuestNavbar = () => {
 
   // 🛠️ ĐIỀU CHỈNH LOGIC ĐIỀU HƯỚNG PHÂN LUỒNG QUERIES ĐA BẬC THEO YÊU CẦU MỚI
   const handleDropdownNavigate = (rankType) => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setShowDropdown(false);
+    setExpanded(false);
 
     // Tuyến đường chung sử dụng display_rank query cho toàn bộ hệ thống phân loại học nâng cao
     navigate({
@@ -165,22 +138,23 @@ const GuestNavbar = () => {
 
   // Kiểm tra active trạng thái sáng đèn cho Dropdown Thư viện thực vật
   const isLibraryActive =
-    location.pathname === "/varieties" || location.pathname === "/species";
+    location.pathname === "/varieties" || location.pathname === "/taxonomy";
 
   return (
     <>
-      <Navbar bg="white" expand="lg" className="shadow-sm py-2 sticky-top">
+      <Navbar bg="white" expand="lg" expanded={expanded} onToggle={setExpanded} className="guest-navbar shadow-sm py-2 sticky-top">
         <Container fluid className="px-3 px-xl-5">
           {/* 1. LOGO TRANG CHỦ */}
           <Navbar.Brand
             as={Link}
             to="/"
+            onClick={() => setExpanded(false)}
             className="d-flex align-items-center text-success fw-bolder fs-4 me-4"
           >
             <FaLeaf className="me-2" /> PlantDB
           </Navbar.Brand>
 
-          <Navbar.Toggle aria-controls="basic-navbar-nav" />
+          <Navbar.Toggle aria-controls="basic-navbar-nav" label="Mở hoặc đóng điều hướng" />
 
           <Navbar.Collapse id="basic-navbar-nav">
             {/* 2. CÁC LIÊN KẾT ĐIỀU HƯỚNG CHÍNH */}
@@ -189,6 +163,8 @@ const GuestNavbar = () => {
                 as={NavLink}
                 to="/"
                 className="fw-medium d-flex align-items-center rounded px-3 py-2 transition-all nav-item-custom"
+                end
+                onClick={() => setExpanded(false)}
                 title="Trang chủ"
               >
                 <FaHome className="me-2 opacity-75" /> Trang chủ
@@ -199,14 +175,10 @@ const GuestNavbar = () => {
                 title={
                   <span className="d-flex align-items-center">
                     <FaBookOpen className="me-2 opacity-75" /> Thư viện Thực vật{" "}
-                    <FaAngleDown className="ms-1 dropdown-chevron" size={12} />
                   </span>
                 }
                 id="library-botanical-dropdown"
                 className={`fw-medium rounded nav-dropdown-custom ${isLibraryActive ? "active-dropdown" : ""}`}
-                show={showDropdown}
-                onMouseEnter={handleMouseEnter}
-                onMouseLeave={handleMouseLeave}
               >
                 {/* Phân nhóm Đơn vị dưới loài & Loài */}
                 <div
@@ -283,12 +255,12 @@ const GuestNavbar = () => {
                 className="d-flex flex-grow-1 mx-lg-4 my-2 my-lg-0 align-items-center position-relative"
                 style={{ maxWidth: "520px" }}
                 onSubmit={handleSearchSubmit}
-                ref={formRef}
               >
                 {/* 🌟 ĐƯA BẢO VỆ OVERFLOW VÀO INPUTGROUP ĐỂ ĐỒNG BỘ NỀN PILL CHUẨN */}
-                <InputGroup className="flex-grow-1 shadow-sm rounded-pill bg-light border border-success border-opacity-25 overflow-hidden">
+                <InputGroup className="guest-navbar-search flex-grow-1 shadow-sm rounded-pill bg-light border border-success border-opacity-25 overflow-hidden">
                   {/* 🌟 BƯỚC 1: Di chuyển Form.Select VÀO TRONG này, thu gọn chiều rộng vừa vặn */}
                   <Form.Select
+                    aria-label="Cấp phân loại"
                     value={searchRank}
                     onChange={(e) => setSearchRank(e.target.value)}
                     className="border-0 shadow-none fw-bold text-success bg-transparent pe-0 cursor-pointer font-sans"
@@ -313,7 +285,9 @@ const GuestNavbar = () => {
 
                   {/* Ô nhập văn bản kế thừa khoảng cách đệm hoàn hảo */}
                   <Form.Control
-                    placeholder="Nhập danh pháp, tên cây..."
+                    type="search"
+                    aria-label="Tên cây hoặc danh pháp"
+                    placeholder="Tên cây hoặc danh pháp"
                     className="border-0 bg-transparent py-2 focus-ring-0 small font-sans"
                     style={{ fontSize: "0.88rem", paddingLeft: "0px" }} // Khoảng cách cách vạch ngăn 12px
                     value={searchValue}
@@ -322,8 +296,10 @@ const GuestNavbar = () => {
 
                   <Button
                     variant="light"
+                    aria-label="Tìm bằng ảnh"
                     className=" border-success border-opacity-g-transparent text-muted px-2.5 transition-all"
-                    onClick={() => {
+                    onClick={async () => {
+                      const { default: Swal } = await import("sweetalert2");
                       Swal.fire({
                         toast: true,
                         position: "top-end",
@@ -340,6 +316,7 @@ const GuestNavbar = () => {
                   </Button>
                   <Button
                     type="submit"
+                    aria-label="Tìm kiếm"
                     variant="success"
                     className="rounded-end-pill px-3.5 border-0 d-flex align-items-center justify-content-center"
                   >
@@ -419,9 +396,7 @@ const GuestNavbar = () => {
                     color: #198754 !important;
                     padding-left: 26px !important; /* Dịch chuyển nhẹ sang phải tạo cảm giác phản hồi mượt */
                 }
-                .dropdown-toggle::after { display: none !important; } 
-                .nav-dropdown-custom:hover .dropdown-chevron, .nav-dropdown-custom.show .dropdown-chevron { transform: rotate(180deg); color: #198754; }
-                .dropdown-chevron { transition: transform 0.2s ease; }
+
 
                 .admin-btn-custom:hover { color: #198754 !important; background-color: #f8f9fa; }
                 .hover-text-success:hover { color: #198754 !important; }
@@ -435,13 +410,6 @@ const GuestNavbar = () => {
             `}</style>
       </Navbar>
 
-      <ImageSearchModal
-        show={showImageSearchModal}
-        onHide={() => setShowImageSearchModal(false)}
-        searchValue={searchValue}
-        setSearchValue={setSearchValue}
-        formRef={formRef}
-      />
     </>
   );
 };

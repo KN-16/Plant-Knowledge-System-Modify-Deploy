@@ -51,7 +51,7 @@ const CompareModal = ({
       onHide={onHide}
       size="xl"
       centered
-      className="compare-modal"
+      className="compare-modal public-compare-modal"
       fullscreen="lg-down"
     >
       <Modal.Header closeButton className="bg-success text-white border-0 py-3">
@@ -63,11 +63,13 @@ const CompareModal = ({
 
       {/* Modal Body không có padding để Table full viền */}
       <Modal.Body
-        className="p-0 bg-light custom-scrollbar"
-        style={{ maxHeight: "85vh", overflowY: "auto" }}
+        tabIndex={0}
+        role="region"
+        aria-label="Bảng so sánh thực vật"
+        className="p-0 bg-light custom-scrollbar overflow-auto"
+        style={{ maxHeight: "85vh" }}
       >
         <Table
-          responsive
           bordered
           hover
           className="text-center align-middle mb-0 compare-table bg-white"

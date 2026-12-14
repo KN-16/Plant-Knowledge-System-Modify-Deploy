@@ -55,7 +55,7 @@ const TaxonomyGrid = ({
   };
   return (
     <Row className={`g-3 g-md-4 ${rowClasses}`}>
-      {data.map((plant) => {
+      {data.map((plant, index) => {
         // 🛠️ SỬA LẠI ĐOẠN NÀY: Lấy trực tiếp bậc phân loại từ trang cha truyền xuống
         const currentRank = display_rank;
         const idKey = `${currentRank}_id`;
@@ -76,8 +76,7 @@ const TaxonomyGrid = ({
         return (
           <Col key={plantId}>
             <Card
-              className={`h-100 border-0 rounded-4 overflow-hidden shadow-sm hover-card transition-all ${isSelected ? "ring-success" : ""}`}
-              onClick={() => onNavigate(plantId, currentRank)}
+              className={`h-100 border-0 rounded-4 overflow-hidden shadow-sm hover-card ${isSelected ? "ring-success" : ""}`}
             >
               {/* KHU VỰC HÌNH ẢNH CHỨA TEXT OVERLAY CHUẨN GIAO DIỆN GỐC */}
               <div
@@ -86,7 +85,9 @@ const TaxonomyGrid = ({
               >
                 <PublicImage
                   src={imgUrl}
-                  className="h-100 w-100 transition-all hover-zoom"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  className="h-100 w-100"
                   style={{ objectFit: "cover" }}
                   alt={plant.scientific_name}
                 />
@@ -142,7 +143,13 @@ const TaxonomyGrid = ({
                     className="mb-0 fw-bold text-truncate text-white text-shadow-sm lh-base fst-italic"
                     style={{ fontSize: "1.25rem", letterSpacing: "0.3px" }}
                   >
-                    {plant.scientific_name}
+                    <button
+                      type="button"
+                      className="public-card-link stretched-link text-reset"
+                      onClick={() => onNavigate(plantId, currentRank)}
+                    >
+                      {plant.scientific_name}
+                    </button>
                   </h6>
 
                   {/* TÊN 2: Tên tiếng Việt thường gọi (Đã qua xử lý RAM fallback từ BE, không prefix "VN:") */}
@@ -178,12 +185,10 @@ const TaxonomyGrid = ({
                 <Button
                   variant={isSelected ? "success" : "outline-success"}
                   size="sm"
-                  className="rounded-pill px-3 fw-bold d-flex align-items-center transition-all"
+                  className="public-card-compare position-relative z-2 rounded-pill px-3 fw-bold d-flex align-items-center transition-all"
                   style={{ fontSize: "0.75rem" }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleCompare(plant);
-                  }}
+                  aria-pressed={Boolean(isSelected)}
+                  onClick={() => onToggleCompare(plant)}
                 >
                   {isSelected ? <FaCheck className="me-1" /> : "+"}
                   <span className="ms-1">

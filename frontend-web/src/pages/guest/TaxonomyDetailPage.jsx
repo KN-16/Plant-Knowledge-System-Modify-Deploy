@@ -317,7 +317,7 @@ const TaxonomyDetailPage = () => {
               <Col
                 md={7}
                 lg={8}
-                className="p-4 p-md-5 d-flex flex-column justify-content-center"
+                className="p-3 p-md-5 d-flex flex-column justify-content-center"
               >
                 <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
                   <Badge bg="success" className="px-3 py-2 fw-medium shadow-sm">
@@ -580,7 +580,7 @@ const TaxonomyDetailPage = () => {
             {/* Bộ sưu tập ảnh Slider */}
             <Card className="border-0 shadow-sm rounded-4 mb-4 border-start border-success border-4 overflow-hidden bg-white">
               <div
-                className="p-4 cursor-pointer d-flex justify-content-between align-items-center"
+                className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center"
                 onClick={() => toggleSection("images")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
@@ -594,7 +594,7 @@ const TaxonomyDetailPage = () => {
               </div>
 
               <Card.Body
-                className={`p-4 border-top bg-light bg-opacity-20 ${!expandedSections.images ? "d-none" : ""}`}
+                className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.images ? "d-none" : ""}`}
               >
                 {taxonomyImages.length > 0 ? (
                   <PartImageCarousel
@@ -618,7 +618,7 @@ const TaxonomyDetailPage = () => {
                 {/* Hình thái Lá */}
                 <Card className="border-0 shadow-sm rounded-4 mb-4 border-start border-success border-4 overflow-hidden bg-white">
                   <div
-                    className="p-4 cursor-pointer d-flex justify-content-between align-items-center"
+                    className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center"
                     onClick={() => toggleSection("leaf")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
@@ -631,7 +631,7 @@ const TaxonomyDetailPage = () => {
                     )}
                   </div>
                   <Card.Body
-                    className={`p-4 border-top bg-light bg-opacity-20 ${!expandedSections.leaf ? "d-none" : ""}`}
+                    className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.leaf ? "d-none" : ""}`}
                   >
                     {entity[leafModelname] ? (
                       <Row className="g-3">
@@ -729,7 +729,7 @@ const TaxonomyDetailPage = () => {
                 {/* Hình thái Thân */}
                 <Card className="border-0 shadow-sm rounded-4 mb-4 border-start border-success border-4 overflow-hidden bg-white">
                   <div
-                    className="p-4 cursor-pointer d-flex justify-content-between align-items-center"
+                    className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center"
                     onClick={() => toggleSection("stem")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
@@ -742,7 +742,7 @@ const TaxonomyDetailPage = () => {
                     )}
                   </div>
                   <Card.Body
-                    className={`p-4 border-top bg-light bg-opacity-20 ${!expandedSections.stem ? "d-none" : ""}`}
+                    className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.stem ? "d-none" : ""}`}
                   >
                     {entity[stemModelname] ? (
                       <Row className="g-3">
@@ -804,7 +804,7 @@ const TaxonomyDetailPage = () => {
                 {/* Hình thái HOA */}
                 <Card className="border-0 shadow-sm rounded-4 mb-4 border-start border-success border-4 overflow-hidden bg-white">
                   <div
-                    className="p-4 cursor-pointer d-flex justify-content-between align-items-center"
+                    className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center"
                     onClick={() => toggleSection("flower")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
@@ -817,7 +817,7 @@ const TaxonomyDetailPage = () => {
                     )}
                   </div>
                   <Card.Body
-                    className={`p-4 border-top bg-light bg-opacity-20 ${!expandedSections.flower ? "d-none" : ""}`}
+                    className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.flower ? "d-none" : ""}`}
                   >
                     {!entity[flowerModelname] ? (
                       <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">
@@ -883,7 +883,7 @@ const TaxonomyDetailPage = () => {
                 <Card className="border-0 shadow-sm rounded-4 mb-4 border-start border-success border-4 overflow-hidden bg-white">
                   {/* Thanh Header phân khu kích hoạt Đóng/Mở */}
                   <div
-                    className="p-4 cursor-pointer d-flex justify-content-between align-items-center bg-white transition-all hover-bg-light"
+                    className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center bg-white transition-all hover-bg-light"
                     onClick={() => toggleSection("ho_special")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
@@ -899,7 +899,7 @@ const TaxonomyDetailPage = () => {
 
                   {/* Thân Card chứa lưới nội dung số hóa */}
                   <Card.Body
-                    className={`p-4 border-top bg-light bg-opacity-20 ${!expandedSections.ho_special ? "d-none" : ""}`}
+                    className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.ho_special ? "d-none" : ""}`}
                   >
                     {hoDatum ? (
                       <div>
@@ -1147,9 +1147,9 @@ const TaxonomyDetailPage = () => {
             )}
 
             {/* LỊCH SỬ DANH PHÁP / ĐỒNG DANH (TAXONOMY HISTORY) */}
-            <Card className="border-0 shadow-sm rounded-4 mb-4 p-4 bg-white">
+            <Card className="border-0 shadow-sm rounded-4 mb-4 p-3 p-md-4 bg-white">
               <div
-                className="p-4 cursor-pointer d-flex justify-content-between align-items-center"
+                className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center"
                 onClick={() => toggleSection("history")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
@@ -1162,7 +1162,7 @@ const TaxonomyDetailPage = () => {
                 )}
               </div>
               <Card.Body
-                className={`p-4 border-top bg-light bg-opacity-20 ${!expandedSections.history ? "d-none" : ""}`}
+                className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.history ? "d-none" : ""}`}
               >
                 {taxonomyHistory.length === 0 ? (
                   <div className="text-muted small fst-italic py-2">

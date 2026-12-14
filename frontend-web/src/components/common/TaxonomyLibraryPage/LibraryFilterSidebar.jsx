@@ -84,13 +84,7 @@ const LibraryFilterSidebar = ({
   return (
     <>
       <Card
-        className="border-0 shadow-sm rounded-4 sticky-top"
-        style={{
-          top: "80px",
-          zIndex: 10,
-          maxHeight: "calc(100vh - 100px)",
-          overflowY: "auto",
-        }}
+        className="public-filter-card border-0 shadow-sm rounded-4"
       >
         <Card.Body className="p-3 p-md-4 custom-scrollbar">
           <div className="d-flex justify-content-between align-items-center mb-3">

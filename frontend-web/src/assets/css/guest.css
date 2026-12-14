@@ -1,16 +1,8 @@
 /* --- HERO SECTION (PHẦN TÌM KIẾM TO) --- */
 .hero-section {
-  /* Ảnh nền rừng cây chất lượng cao từ Unsplash */
-  background-image: url("https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  background: linear-gradient(150deg, #234938, #122d21);
   min-height: 60vh;
-  /* Chiếm 60% chiều cao màn hình */
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 100px 0 180px;
 }
 
 /* Lớp phủ màu đen mờ để chữ trắng nổi bật trên nền ảnh */

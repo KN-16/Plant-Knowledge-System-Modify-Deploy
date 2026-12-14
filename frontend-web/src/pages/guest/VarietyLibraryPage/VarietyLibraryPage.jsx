@@ -16,6 +16,9 @@ import Swal from "sweetalert2";
 import publicService from "../../../services/publicService";
 import "./VarietyLibraryPage.css";
 
+import LibraryResults from "../../../components/common/LibraryResults";
+import useLibraryPage from "../../../hooks/useLibraryPage";
+import LibraryFilterPanel from "../../../components/common/LibraryFilterPanel";
 import LibraryFilterSidebar from "../../../components/common/VarietyLibraryPage/LibraryFilterSidebar";
 import VarietyGrid from "../../../components/common/VarietyLibraryPage/VarietyGrid";
 import CompareModal from "../../../components/modal/ModalForm/CompareModal";
@@ -26,11 +29,7 @@ const VarietyLibraryPage = () => {
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
-  const [data, setData] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, totalPages: 1 });
-
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [isFiltering, setIsFiltering] = useState(false);
+  const { data, pagination, loading, error, retry } = useLibraryPage(searchParams, publicService.getVarietiesList);
   const [isFetchFilterOptions, setIsFetchFilterOptions] = useState(false);
 
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
@@ -112,27 +111,6 @@ const VarietyLibraryPage = () => {
     };
     fetchInitialData();
   }, []);
-
-  useEffect(() => {
-    fetchData();
-    //scroll top
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [searchParams]);
-
-  const fetchData = async () => {
-    setIsFiltering(true);
-    try {
-      const params = Object.fromEntries([...searchParams]);
-      const response = await publicService.getVarietiesList(params);
-      setData(response.data);
-      setPagination(response.pagination);
-    } catch (error) {
-      console.error("Error fetching data:", error);
-    } finally {
-      setInitialLoading(false);
-      setIsFiltering(false);
-    }
-  };
 
   const handleSortChange = (e) => {
     const newSort = e.target.value;
@@ -271,8 +249,6 @@ const VarietyLibraryPage = () => {
     // 2. Cập nhật tham số page
     currentParams.set("page", newPage);
     setSearchParams(currentParams);
-    // (Tùy chọn) Cuộn mượt mà lên đầu trang lưới dữ liệu
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -287,47 +263,52 @@ const VarietyLibraryPage = () => {
       <Container fluid className="px-3 px-xl-5">
         <Row className="g-4 mt-1 flex-lg-nowrap">
           <Col lg={isSidebarExpanded ? 4 : 3}>
-            {isFetchFilterOptions ? (
-              <div
-                className="bg-white rounded-4 shadow-sm d-flex justify-content-center align-items-center"
-                style={{ minHeight: "600px" }}
-              >
-                <div className="text-center">
-                  <Spinner animation="border" variant="success" />
-                  <div className="mt-3 text-muted">Đang tải bộ lọc...</div>
-                </div>
-              </div>
-            ) : (
-              <LibraryFilterSidebar
-                filters={filters}
-                onFilterChange={handleFilterChange}
-                onApply={applyFilters}
-                onReset={resetFilters}
-                onToggleExpand={() => setIsSidebarExpanded(!isSidebarExpanded)}
-                isExpanded={isSidebarExpanded}
-                uiMapping={uiMapping}
-                activeSections={activeSections}
-                setActiveSections={setActiveSections}
-                SmartSelectOptions={SmartSelectOptions}
-                localGenusOptions={localGenusOptions}
-                localSpeciesOptions={localSpeciesOptions}
-                setLocalGenusOptions={setLocalGenusOptions}
-                setLocalSpeciesOptions={setLocalSpeciesOptions}
-              />
-            )}
+            <LibraryFilterPanel>
+              {(close) => (
+                isFetchFilterOptions ? (
+                  <div
+                    className="bg-white rounded-4 shadow-sm d-flex justify-content-center align-items-center py-4"
+                    role="status"
+                  >
+                    <div className="text-center">
+                      <Spinner animation="border" variant="success" />
+                      <div className="mt-3 text-muted">Đang tải bộ lọc...</div>
+                    </div>
+                  </div>
+                ) : (
+                  <LibraryFilterSidebar
+                    filters={filters}
+                    onFilterChange={handleFilterChange}
+                    onApply={() => {
+                      applyFilters();
+                      close();
+                    }}
+                    onReset={resetFilters}
+                    onToggleExpand={() => setIsSidebarExpanded(!isSidebarExpanded)}
+                    isExpanded={isSidebarExpanded}
+                    uiMapping={uiMapping}
+                    activeSections={activeSections}
+                    setActiveSections={setActiveSections}
+                    SmartSelectOptions={SmartSelectOptions}
+                    localGenusOptions={localGenusOptions}
+                    localSpeciesOptions={localSpeciesOptions}
+                    setLocalGenusOptions={setLocalGenusOptions}
+                    setLocalSpeciesOptions={setLocalSpeciesOptions}
+                  />
+                )
+              )}
+            </LibraryFilterPanel>
           </Col>
 
           <Col lg={isSidebarExpanded ? 8 : 9} className="transition-all">
             {/* THANH ĐIỀU KHIỂN SẮP XẾP */}
-            <div className="d-flex justify-content-between align-items-center bg-white p-3 rounded-4 shadow-sm mb-4">
-              <span className="text-muted fw-medium d-none d-md-block">
-                Tìm thấy{" "}
-                <strong className="text-success">
-                  {pagination.total || data.length}
-                </strong>{" "}
-                kết quả phù hợp
+            <div className="public-library-toolbar d-flex justify-content-between align-items-center gap-2 bg-white p-3 rounded-4 shadow-sm mb-4">
+              <span className="text-muted fw-medium">
+                {loading ? "Đang tải kết quả…" : error ? "" : (
+                  <>Tìm thấy <strong className="text-success">{pagination.total || data.length}</strong> kết quả phù hợp</>
+                )}
               </span>
-              <div className="d-flex align-items-center w-auto">
+              <div className="public-library-sort d-flex align-items-center w-auto">
                 <FaSortAmountDown className="text-success me-2 flex-shrink-0" />
                 <span className="text-muted small fw-bold me-2 d-none d-sm-block text-nowrap">
                   Sắp xếp:
@@ -335,6 +316,7 @@ const VarietyLibraryPage = () => {
                 <Form.Select
                   size="sm"
                   className="border-success border-opacity-25 rounded-pill shadow-none px-3 py-1 bg-light fw-medium"
+                  aria-label="Sắp xếp"
                   value={filters.sort}
                   onChange={handleSortChange}
                   style={{ width: "200px", cursor: "pointer" }}
@@ -357,6 +339,7 @@ const VarietyLibraryPage = () => {
                 <Form.Select
                   size="sm"
                   name="limit"
+                  aria-label="Số kết quả mỗi trang"
                   className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-medium"
                   value={filters.limit}
                   onChange={handleSortLimitChange}
@@ -369,79 +352,73 @@ const VarietyLibraryPage = () => {
               </div>
             </div>
 
-            {initialLoading ? (
-              <div className="d-flex justify-content-center py-5 mt-5">
-                <Spinner animation="grow" variant="success" />
-              </div>
-            ) : (
-              <div
-                style={{
-                  transition: "opacity 0.3s ease",
-                  opacity: isFiltering ? 0.4 : 1,
-                }}
-              >
-                <VarietyGrid
-                  data={data}
-                  compareList={compareList}
-                  onToggleCompare={toggleCompare}
-                  onNavigate={(id) => navigate(`/varieties/${id}`)}
-                  backendUrl={backendUrl}
-                  isExpanded={isSidebarExpanded}
-                />
+            <LibraryResults
+              loading={loading}
+              error={error}
+              retry={retry}
+              expanded={isSidebarExpanded}
+            >
+              <VarietyGrid
+                data={data}
+                compareList={compareList}
+                onToggleCompare={toggleCompare}
+                onNavigate={(id) => navigate(`/varieties/${id}`)}
+                backendUrl={backendUrl}
+                isExpanded={isSidebarExpanded}
+              />
 
-                {/* PHÂN TRANG */}
-                {pagination.totalPages > 1 && (
-                  <div className="d-flex justify-content-center mt-5 mb-5 pb-5">
-                    <Pagination className="shadow-sm">
-                      <Pagination.Prev
-                        disabled={pagination.page === 1}
-                        onClick={() => handlePageChange(pagination.page - 1)}
-                      />
+              {/* PHÂN TRANG */}
+              {pagination.totalPages > 1 && (
+                <div className="d-flex justify-content-center mt-5 mb-5 pb-5">
+                  <Pagination className="public-pagination shadow-sm">
+                    <Pagination.Prev
+                      disabled={pagination.page === 1}
+                      onClick={() => handlePageChange(pagination.page - 1)}
+                    />
 
-                      {/* Logic render số trang (Ví dụ: 1 2 3 ... 10) */}
-                      {[...Array(pagination.totalPages)].map((_, idx) => {
-                        const p = idx + 1;
-                        // Chỉ show 2 trang đầu, 2 trang cuối, và các trang gần trang hiện tại
-                        if (
-                          p === 1 ||
-                          p === pagination.totalPages ||
-                          (p >= pagination.page - 1 && p <= pagination.page + 1)
-                        ) {
-                          return (
-                            <Pagination.Item
-                              key={p}
-                              active={p === pagination.page}
-                              onClick={() => handlePageChange(p)}
-                            >
-                              {p}
-                            </Pagination.Item>
-                          );
-                        }
-                        // Hiển thị dấu ... nếu bị cách quãng
-                        if (
-                          p === pagination.page - 2 ||
-                          p === pagination.page + 2
-                        ) {
-                          return <Pagination.Ellipsis key={p} disabled />;
-                        }
-                        return null;
-                      })}
+                    {/* Logic render số trang (Ví dụ: 1 2 3 ... 10) */}
+                    {[...Array(pagination.totalPages)].map((_, idx) => {
+                      const p = idx + 1;
+                      // Chỉ show 2 trang đầu, 2 trang cuối, và các trang gần trang hiện tại
+                      if (
+                        p === 1 ||
+                        p === pagination.totalPages ||
+                        (p >= pagination.page - 1 && p <= pagination.page + 1)
+                      ) {
+                        return (
+                          <Pagination.Item
+                            key={p}
+                            active={p === pagination.page}
+                            onClick={() => handlePageChange(p)}
+                          >
+                            {p}
+                          </Pagination.Item>
+                        );
+                      }
+                      // Hiển thị dấu ... nếu bị cách quãng
+                      if (
+                        p === pagination.page - 2 ||
+                        p === pagination.page + 2
+                      ) {
+                        return <Pagination.Ellipsis key={p} disabled />;
+                      }
+                      return null;
+                    })}
 
-                      <Pagination.Next
-                        disabled={pagination.page === pagination.totalPages}
-                        onClick={() => handlePageChange(pagination.page + 1)}
-                      />
-                    </Pagination>
-                  </div>
-                )}
-              </div>
-            )}
+                    <Pagination.Next
+                      disabled={pagination.page === pagination.totalPages}
+                      onClick={() => handlePageChange(pagination.page + 1)}
+                    />
+                  </Pagination>
+                </div>
+              )}
+            </LibraryResults>
           </Col>
         </Row>
       </Container>
 
       {compareList.length > 0 && (
-        <div className="position-fixed bottom-0 end-0 m-4 z-3 d-flex align-items-center gap-2 animation-slide-up">
+        <div className="public-compare-actions position-fixed bottom-0 end-0 m-4 z-3 d-flex align-items-center gap-2 animation-slide-up">
           {/* NÚT XÓA SẠCH (CLEAR ALL) - DESIGN TRÒN MINIMALIST SANG TRỌNG */}
           <Button
             variant="white"
@@ -451,7 +428,7 @@ const VarietyLibraryPage = () => {
               setCompareList([]);
               setCompareData([]);
             }}
-            title="Xóa toàn bộ danh sách so sánh"
+            aria-label="Xóa toàn bộ danh sách so sánh"
           >
             <span
               style={{

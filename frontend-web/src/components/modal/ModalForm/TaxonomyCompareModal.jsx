@@ -156,7 +156,7 @@ const TaxonomyCompareModal = ({
       onHide={onHide}
       size="xl"
       centered
-      className="compare-modal"
+      className="compare-modal public-compare-modal"
       fullscreen="lg-down"
     >
       <Modal.Header closeButton className="bg-success text-white border-0 py-3">
@@ -167,8 +167,11 @@ const TaxonomyCompareModal = ({
       </Modal.Header>
 
       <Modal.Body
-        className="p-0 bg-light custom-scrollbar"
-        style={{ maxHeight: "85vh", overflowY: "auto" }}
+        tabIndex={0}
+        role="region"
+        aria-label="Bảng so sánh thực vật"
+        className="p-0 bg-light custom-scrollbar overflow-auto"
+        style={{ maxHeight: "85vh" }}
       >
         {compareData.length === 0 ? (
           <div className="text-center py-5 text-muted">
@@ -176,7 +179,6 @@ const TaxonomyCompareModal = ({
           </div>
         ) : (
           <Table
-            responsive
             bordered
             hover
             className="text-center align-middle mb-0 compare-table bg-white"

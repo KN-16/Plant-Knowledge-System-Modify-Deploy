@@ -3,8 +3,8 @@ import React from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 import "swiper/css/navigation";
-import { Navigation, Autoplay } from "swiper/modules";
-import { useNavigate } from "react-router-dom";
+import { Navigation, A11y } from "swiper/modules";
+import { Link } from "react-router-dom";
 import { FaArrowRight, FaEye, FaImages } from "react-icons/fa";
 import "./TaxonomyCarousel.css"; // Nhớ import file CSS mới
 
@@ -16,16 +16,7 @@ export default function TaxonomyCarousel({
   sort = "createdAt_desc",
 }) {
   const entity_list = data || [];
-  const navigate = useNavigate();
   const apiUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
-
-  const handleItemClick = (id) => {
-    navigate(`/taxonomy/detail/${id}?rank=${type}`);
-  };
-
-  const handleViewAll = () => {
-    navigate(`/taxonomy/?display_rank=${type}&sort=${sort}`);
-  };
 
   return (
     <div className="carousel-container">
@@ -34,9 +25,9 @@ export default function TaxonomyCarousel({
           {subtitle && <span className="carousel-subtitle">{subtitle}</span>}
           <h2 className="carousel-title">{title}</h2>
         </div>
-        <div className="carousel-view-all" onClick={handleViewAll}>
+        <Link className="carousel-view-all" to={`/taxonomy/?display_rank=${type}&sort=${sort}`}>
           Xem tất cả <FaArrowRight className="ms-2" size={14} />
-        </div>
+        </Link>
       </div>
 
       {entity_list.length === 0 ? (
@@ -45,20 +36,15 @@ export default function TaxonomyCarousel({
         </div>
       ) : (
         <Swiper
-          modules={[Navigation, Autoplay]}
-          slidesPerView={2}
-          spaceBetween={24}
+          modules={[Navigation, A11y]}
+          slidesPerView={1.25}
+          spaceBetween={12}
           navigation
           loop={entity_list.length > 4} // Chỉ loop nếu có nhiều hơn 4 item
-          autoplay={{
-            delay: 3500,
-            disableOnInteraction: false,
-            pauseOnMouseEnter: true,
-          }}
           breakpoints={{
-            640: { slidesPerView: 2 },
+            640: { slidesPerView: 2, spaceBetween: 16 },
             768: { slidesPerView: 3 },
-            1024: { slidesPerView: 4 },
+            1024: { slidesPerView: 4, spaceBetween: 24 },
           }}
           className="taxonomy-swiper"
         >
@@ -71,9 +57,9 @@ export default function TaxonomyCarousel({
 
             return (
               <SwiperSlide key={item.id}>
-                <div
-                  className="carousel-image-wrapper"
-                  onClick={() => handleItemClick(item.id)}
+                <Link
+                  className="carousel-image-wrapper d-block"
+                  to={`/taxonomy/detail/${item.id}?rank=${type}`}
                 >
                   <PublicImage
                     src={imageUrl}
@@ -102,7 +88,7 @@ export default function TaxonomyCarousel({
                       </span>
                     </div>
                   </div>
-                </div>
+                </Link>
               </SwiperSlide>
             );
           })}

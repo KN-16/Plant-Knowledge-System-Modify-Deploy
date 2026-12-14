@@ -1,0 +1,231 @@
+/* Public pages and the public overlays rendered outside GuestLayout. */
+html:has(.guest-layout) {
+  scroll-behavior: auto;
+}
+
+html:has([data-library-results][aria-busy="true"]) {
+  overflow-anchor: none;
+}
+
+.guest-layout main {
+  min-width: 0;
+}
+
+.guest-route-loading {
+  min-height: 60vh;
+}
+
+.public-card-skeleton {
+  background: #fff;
+  border: 1px solid #e6eae7;
+}
+
+.public-card-skeleton-image {
+  height: 240px;
+  background: #e9efeb;
+}
+
+.public-card-skeleton-footer {
+  height: 53px;
+}
+
+.guest-layout #gioi-thieu,
+.guest-layout #huong-dan {
+  scroll-margin-top: 5rem;
+}
+
+.guest-navbar .dropdown-item {
+  white-space: normal;
+}
+
+.public-library-toolbar,
+.public-library-sort {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.public-card-link {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.public-card-link:focus-visible::after {
+  outline: 3px solid #ffca2c;
+  outline-offset: -4px;
+}
+
+@media (min-width: 992px) {
+  .public-filter-panel .offcanvas-body {
+    display: block;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .guest-navbar .navbar-collapse {
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+  }
+
+  .guest-navbar .nav-link,
+  .guest-navbar .dropdown-item,
+  .public-filter-trigger,
+  .public-filter-panel .btn,
+  .public-card-compare {
+    min-height: 44px;
+  }
+
+  .public-filter-panel {
+    --bs-offcanvas-width: min(100%, 440px);
+  }
+
+  .public-filter-panel .offcanvas-body {
+    padding: 0;
+  }
+
+  .public-filter-panel .public-filter-card {
+    box-shadow: none !important;
+  }
+
+  .compare-modal.public-compare-modal .modal-content {
+    border-radius: 0;
+  }
+
+  .public-compare-modal .modal-body {
+    max-height: none !important;
+    overscroll-behavior: contain;
+  }
+
+  .public-compare-modal .compare-table thead th:first-child {
+    min-width: 7rem !important;
+    width: 7rem !important;
+  }
+
+  .public-compare-modal .compare-table thead th:not(:first-child) {
+    min-width: 12rem !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .guest-layout .hero-section {
+    min-height: auto;
+    padding: 3rem 0 5rem;
+  }
+
+  .home-hero-label {
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .guest-layout .search-bar-container {
+    border-radius: 1rem !important;
+  }
+
+  .guest-layout .home-search-form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .5rem;
+  }
+
+  .home-search-form .form-select,
+  .home-search-form button[type="submit"] {
+    grid-column: 1 / -1;
+    width: 100% !important;
+  }
+
+  .home-search-form .form-control,
+  .home-search-form .form-select,
+  .home-search-form .btn,
+  .guest-navbar-search > *,
+  .public-library-sort .form-select {
+    min-height: 44px;
+    font-size: 1rem !important;
+  }
+
+  .home-search-form .form-select,
+  .guest-navbar-search .form-select {
+    border-bottom: 1px solid #dee2e6 !important;
+  }
+
+  .home-search-form .form-control {
+    padding-inline: .75rem !important;
+  }
+
+  .guest-navbar-search {
+    border-radius: 1rem !important;
+  }
+
+  .guest-navbar-search > .form-select {
+    flex-basis: 100% !important;
+    border-radius: 0;
+  }
+
+  .guest-navbar-search > .form-control {
+    padding-inline-start: .75rem !important;
+  }
+
+  .library-wrapper .public-library-toolbar {
+    align-items: stretch !important;
+    flex-direction: column;
+  }
+
+  .public-library-toolbar .public-library-sort {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 5rem;
+    gap: .5rem;
+  }
+
+  .public-library-sort > :not(select) {
+    display: none !important;
+  }
+
+  .public-library-sort .form-select {
+    width: 100% !important;
+    margin: 0 !important;
+    padding-left: .75rem !important;
+  }
+
+  .public-library-sort :is([name="species_type"], [name="variant_type"]) {
+    grid-column: 1 / -1;
+  }
+
+  .public-pagination {
+    box-shadow: none !important;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .public-pagination .page-link {
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+  }
+
+  .public-compare-actions {
+    margin: .75rem !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .guest-layout .taxon-children-tree {
+    margin-inline-start: .25rem !important;
+    padding-inline-start: .65rem !important;
+  }
+
+  .guest-layout .taxonomy-tree-main-view {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-layout .animate-bounce,
+  .guest-layout .mobile-floating {
+    animation: none !important;
+  }
+}

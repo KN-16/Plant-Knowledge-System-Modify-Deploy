@@ -1,5 +1,5 @@
 // TaxonomyLibraryPage.jsx
-import React, { useState, useEffect, useMemo } from "react";
+import React, { lazy, Suspense, useState, useEffect, useMemo } from "react";
 import {
   Container,
   Row,
@@ -27,9 +27,19 @@ import { Helmet } from "react-helmet-async";
 import publicService from "../../../services/publicService";
 import "./TaxonomyLibraryPage.css";
 
-import LibraryFilterSidebar from "../../../components/common/TaxonomyLibraryPage/LibraryFilterSidebar";
+import LibraryResults from "../../../components/common/LibraryResults";
+import useLibraryPage from "../../../hooks/useLibraryPage";
+import LibraryFilterPanel from "../../../components/common/LibraryFilterPanel";
 import TaxonomyGrid from "../../../components/common/TaxonomyLibraryPage/TaxonomyGrid";
 import TaxonomyCompareModal from "../../../components/modal/ModalForm/TaxonomyCompareModal";
+
+const LibraryFilterSidebar = lazy(() => import("../../../components/common/TaxonomyLibraryPage/LibraryFilterSidebar"));
+const loadingFilters = (
+  <div className="bg-white rounded-4 shadow-sm text-center py-4" role="status">
+    <Spinner animation="border" variant="success" />
+    <div className="mt-3 text-muted">Đang tải bộ lọc...</div>
+  </div>
+);
 
 const TaxonomyLibraryPage = () => {
   const navigate = useNavigate();
@@ -37,12 +47,12 @@ const TaxonomyLibraryPage = () => {
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
-  const [data, setData] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, totalPages: 1 });
-
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [isFiltering, setIsFiltering] = useState(false);
+  const { data, pagination, loading, error, retry } = useLibraryPage(searchParams, publicService.getTaxonomyList);
   const [isFetchFilterOptions, setIsFetchFilterOptions] = useState(false);
+  const [isFetchRankOptions, setIsFetchRankOptions] = useState(false);
+  const [shouldLoadOptions, setShouldLoadOptions] = useState(
+    () => window.matchMedia("(min-width: 992px)").matches,
+  );
 
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [uiMapping, setUiMapping] = useState({});
@@ -76,6 +86,9 @@ const TaxonomyLibraryPage = () => {
   const [compareList, setCompareList] = useState([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [compareData, setCompareData] = useState([]);
+  const hasRankFilter = ["phylum", "class", "order", "family", "genus", "species"]
+    .some((rank) => searchParams.has(`${rank}_id`));
+  const needsFilterOptions = shouldLoadOptions || hasRankFilter;
 
   //Usememo
   const pId = filters.phylum_option?.value;
@@ -123,14 +136,25 @@ const TaxonomyLibraryPage = () => {
     return list;
   }, [gId, fId, oId, cId, pId, SmartSelectOptions.species]);
 
-  // EFFECT 1: Nạp danh mục dữ liệu cấu hình ban đầu hệ thống (Chỉ chạy khi Mount)
   useEffect(() => {
+    publicService.getUIEnumMapping()
+      .then(setUiMapping)
+      .catch((error) => console.error("Error fetching taxonomy labels:", error));
+
+    const desktop = window.matchMedia("(min-width: 992px)");
+    const loadDesktopFilters = () => {
+      if (desktop.matches) setShouldLoadOptions(true);
+    };
+    desktop.addEventListener("change", loadDesktopFilters);
+    return () => desktop.removeEventListener("change", loadDesktopFilters);
+  }, []);
+
+  useEffect(() => {
+    if (!needsFilterOptions) return;
+
     const fetchInitialData = async () => {
       try {
         setIsFetchFilterOptions(true);
-        const mapping = await publicService.getUIEnumMapping();
-        setUiMapping(mapping);
-
         const [phylumData, classData, orderData] =
           await publicService.getTaxonomyPageSmartSelectOptions({
             model_get: "default",
@@ -165,14 +189,16 @@ const TaxonomyLibraryPage = () => {
       }
     };
     fetchInitialData();
-  }, []);
+  }, [needsFilterOptions]);
 
   // EFFECT LAZY LOADING ĐỘNG: ĐÚNG THEO YÊU CẦU ĐIỀU KIỆN RANK ĐỂ GỌI BỔ SUNG DỮ LIỆU TRÊN RAM
   useEffect(() => {
+    if (!needsFilterOptions) return;
+
     const lazyLoadFilterOptions = async () => {
       try {
         const rank = filters.display_rank;
-        setIsFetchFilterOptions(true);
+        setIsFetchRankOptions(true);
         const promises = [
           ["genus", "species", "variety"].includes(rank) &&
           SmartSelectOptions.family === null
@@ -234,11 +260,12 @@ const TaxonomyLibraryPage = () => {
       } catch (error) {
         console.error("Error in lazy loading filter options:", error);
       } finally {
-        setIsFetchFilterOptions(false);
+        setIsFetchRankOptions(false);
       }
     };
     lazyLoadFilterOptions();
   }, [
+    needsFilterOptions,
     filters.display_rank,
     SmartSelectOptions.family,
     SmartSelectOptions.genus,
@@ -377,27 +404,6 @@ const TaxonomyLibraryPage = () => {
 
     return () => clearTimeout(delayDebounceFn);
   }, [filters.search]);
-
-  // EFFECT 4: Gọi API truy vấn và lấy dữ liệu chính xác từ Database dựa trên URL Parameter thực tế
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsFiltering(true);
-      try {
-        const params = Object.fromEntries([...searchParams]);
-        const response = await publicService.getTaxonomyList(params);
-        setData(response.data);
-        setPagination(response.pagination);
-      } catch (error) {
-        console.error("Error in fetching plant matrix database data:", error);
-      } finally {
-        setInitialLoading(false);
-        setIsFiltering(false);
-      }
-    };
-
-    fetchData();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [searchParams]);
 
   // HÀM TỔNG HỢP & ÁP DỤNG BỘ LỌC CHUẨN (Hàm duy nhất đẩy dữ liệu lên URL)
   const applyFilters = (customChanges = {}) => {
@@ -611,7 +617,6 @@ const TaxonomyLibraryPage = () => {
     const currentParams = new URLSearchParams(searchParams);
     currentParams.set("page", newPage);
     setSearchParams(currentParams);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   return (
     <div className="library-wrapper bg-light min-vh-100 font-sans">
@@ -625,36 +630,34 @@ const TaxonomyLibraryPage = () => {
       <Container fluid className="px-3 px-xl-5">
         <Row className="g-4 mt-1 flex-lg-nowrap">
           <Col lg={isSidebarExpanded ? 4 : 3}>
-            {isFetchFilterOptions ? (
-              <div
-                className="bg-white rounded-4 shadow-sm d-flex justify-content-center align-items-center"
-                style={{ minHeight: "600px" }}
-              >
-                <div className="text-center">
-                  <Spinner animation="border" variant="success" />
-                  <div className="mt-3 text-muted">Đang tải bộ lọc...</div>
-                </div>
-              </div>
-            ) : (
-              <LibraryFilterSidebar
-                filters={filters}
-                onFilterChange={handleFilterChange}
-                onApply={applyFilters}
-                onReset={resetFilters}
-                onToggleExpand={() => setIsSidebarExpanded(!isSidebarExpanded)}
-                isExpanded={isSidebarExpanded}
-                uiMapping={uiMapping}
-                loading={initialLoading}
-                activeSections={activeSections}
-                setActiveSections={setActiveSections}
-                SmartSelectOptions={SmartSelectOptions}
-                localClassOptions={localClassOptions}
-                localOrderOptions={localOrderOptions}
-                localFamilyOptions={localFamilyOptions}
-                localGenusOptions={localGenusOptions}
-                localSpeciesOptions={localSpeciesOptions}
-              />
-            )}
+            <LibraryFilterPanel onOpen={() => setShouldLoadOptions(true)}>
+              {(close) => needsFilterOptions && (
+                <Suspense fallback={loadingFilters}>
+                  {isFetchFilterOptions || isFetchRankOptions ? loadingFilters : (
+                    <LibraryFilterSidebar
+                      filters={filters}
+                      onFilterChange={handleFilterChange}
+                      onApply={() => {
+                        applyFilters();
+                        close();
+                      }}
+                      onReset={resetFilters}
+                      onToggleExpand={() => setIsSidebarExpanded(!isSidebarExpanded)}
+                      isExpanded={isSidebarExpanded}
+                      uiMapping={uiMapping}
+                      activeSections={activeSections}
+                      setActiveSections={setActiveSections}
+                      SmartSelectOptions={SmartSelectOptions}
+                      localClassOptions={localClassOptions}
+                      localOrderOptions={localOrderOptions}
+                      localFamilyOptions={localFamilyOptions}
+                      localGenusOptions={localGenusOptions}
+                      localSpeciesOptions={localSpeciesOptions}
+                    />
+                  )}
+                </Suspense>
+              )}
+            </LibraryFilterPanel>
           </Col>
 
           <Col lg={isSidebarExpanded ? 8 : 9} className="transition-all">
@@ -718,16 +721,14 @@ const TaxonomyLibraryPage = () => {
               </Row>
             </Card>
 
-            <div className="d-flex justify-content-between align-items-center bg-white p-3 rounded-4 shadow-sm mb-4">
-              <span className="text-muted fw-medium d-none d-md-block">
-                Tìm thấy{" "}
-                <strong className="text-success">
-                  {pagination.total || data.length}
-                </strong>{" "}
-                kết quả phù hợp
+            <div className="public-library-toolbar d-flex justify-content-between align-items-center gap-2 bg-white p-3 rounded-4 shadow-sm mb-4">
+              <span className="text-muted fw-medium">
+                {loading ? "Đang tải kết quả…" : error ? "" : (
+                  <>Tìm thấy <strong className="text-success">{pagination.total || data.length}</strong> kết quả phù hợp</>
+                )}
               </span>
 
-              <div className="d-flex align-items-center w-auto">
+              <div className="public-library-sort d-flex align-items-center w-auto">
                 {/* PHÂN HOÁ OPTIONS ĐỘNG KẾ BÊN SORT CHUẨN MAPPING THEO FILE ENUM */}
                 {filters.display_rank === "species" && (
                   <>
@@ -737,6 +738,7 @@ const TaxonomyLibraryPage = () => {
                     <Form.Select
                       size="sm"
                       name="species_type"
+                      aria-label="Phân loại loài"
                       className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-bold text-success font-sans"
                       value={filters.species_type || "all"}
                       onChange={handleSortLimitChange}
@@ -763,6 +765,7 @@ const TaxonomyLibraryPage = () => {
                     <Form.Select
                       size="sm"
                       name="variant_type"
+                      aria-label="Loại biến thể"
                       className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-bold 
                                             text-success font-sans"
                       value={filters.variant_type || "all"}
@@ -788,6 +791,7 @@ const TaxonomyLibraryPage = () => {
                 <Form.Select
                   size="sm"
                   className="border-success border-opacity-25 rounded-pill shadow-none px-3 py-1 bg-light fw-medium"
+                  aria-label="Sắp xếp"
                   value={filters.sort}
                   onChange={handleSortChange}
                   style={{ width: "200px", cursor: "pointer" }}
@@ -811,6 +815,7 @@ const TaxonomyLibraryPage = () => {
                 <Form.Select
                   size="sm"
                   name="limit"
+                  aria-label="Số kết quả mỗi trang"
                   className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-medium"
                   value={filters.limit}
                   onChange={handleSortLimitChange}
@@ -823,108 +828,102 @@ const TaxonomyLibraryPage = () => {
               </div>
             </div>
 
-            {initialLoading ? (
-              <div className="d-flex justify-content-center py-5 mt-5">
-                <Spinner animation="grow" variant="success" />
-              </div>
-            ) : (
-              <div
-                style={{
-                  transition: "opacity 0.3s ease",
-                  opacity: isFiltering ? 0.4 : 1,
+            <LibraryResults
+              loading={loading}
+              error={error}
+              retry={retry}
+              expanded={isSidebarExpanded}
+            >
+              <TaxonomyGrid
+                data={data}
+                compareList={compareList}
+                onToggleCompare={toggleCompare}
+                onNavigate={(id, rank) => {
+                  navigate(`/taxonomy/detail/${id}?rank=${rank}`);
                 }}
-              >
-                <TaxonomyGrid
-                  data={data}
-                  compareList={compareList}
-                  onToggleCompare={toggleCompare}
-                  onNavigate={(id, rank) => {
-                    navigate(`/taxonomy/detail/${id}?rank=${rank}`);
-                  }}
-                  backendUrl={backendUrl}
-                  isExpanded={isSidebarExpanded}
-                  display_rank={filters.display_rank}
-                  species_type={filters.species_type}
-                  variant_type={filters.variant_type}
-                />
+                backendUrl={backendUrl}
+                isExpanded={isSidebarExpanded}
+                display_rank={filters.display_rank}
+                species_type={filters.species_type}
+                variant_type={filters.variant_type}
+              />
 
-                {pagination.totalPages > 1 && (
-                  <div className="d-flex justify-content-center mt-5 mb-5 pb-5">
-                    <Pagination className="shadow-sm">
-                      <Pagination.Prev
-                        disabled={pagination.page === 1}
-                        onClick={() => handlePageChange(pagination.page - 1)}
-                      />
+              {pagination.totalPages > 1 && (
+                <div className="d-flex justify-content-center mt-5 mb-5 pb-5">
+                  <Pagination className="public-pagination shadow-sm">
+                    <Pagination.Prev
+                      disabled={pagination.page === 1}
+                      onClick={() => handlePageChange(pagination.page - 1)}
+                    />
 
-                      {(() => {
-                        const { page, totalPages } = pagination;
-                        const pageSlots = [];
+                    {(() => {
+                      const { page, totalPages } = pagination;
+                      const pageSlots = [];
 
-                        if (totalPages <= 8) {
-                          // Nếu tổng số trang nhỏ hơn hoặc bằng 8, hiển thị toàn bộ không cần ẩn
-                          for (let p = 1; p <= totalPages; p++)
+                      if (totalPages <= 8) {
+                        // Nếu tổng số trang nhỏ hơn hoặc bằng 8, hiển thị toàn bộ không cần ẩn
+                        for (let p = 1; p <= totalPages; p++)
+                          pageSlots.push(p);
+                      } else {
+                        // Luôn luôn hiển thị trang đầu tiên
+                        pageSlots.push(1);
+
+                        if (page <= 4) {
+                          // Trường hợp trang hiện tại ở gần đầu biên trái
+                          for (let p = 2; p <= 6; p++) pageSlots.push(p);
+                          pageSlots.push("...");
+                          pageSlots.push(totalPages);
+                        } else if (page >= totalPages - 3) {
+                          // Trường hợp trang hiện tại ở gần đầu biên phải
+                          pageSlots.push("...");
+                          for (let p = totalPages - 5; p < totalPages; p++)
                             pageSlots.push(p);
+                          pageSlots.push(totalPages);
                         } else {
-                          // Luôn luôn hiển thị trang đầu tiên
-                          pageSlots.push(1);
-
-                          if (page <= 4) {
-                            // Trường hợp trang hiện tại ở gần đầu biên trái
-                            for (let p = 2; p <= 6; p++) pageSlots.push(p);
-                            pageSlots.push("...");
-                            pageSlots.push(totalPages);
-                          } else if (page >= totalPages - 3) {
-                            // Trường hợp trang hiện tại ở gần đầu biên phải
-                            pageSlots.push("...");
-                            for (let p = totalPages - 5; p < totalPages; p++)
-                              pageSlots.push(p);
-                            pageSlots.push(totalPages);
-                          } else {
-                            // Trường hợp trang hiện tại nằm ở giữa (Cửa sổ trượt hiện 8-9 ô số cân bằng)
-                            pageSlots.push("...");
-                            for (let p = page - 2; p <= page + 2; p++)
-                              pageSlots.push(p);
-                            pageSlots.push("...");
-                            pageSlots.push(totalPages);
-                          }
+                          // Trường hợp trang hiện tại nằm ở giữa (Cửa sổ trượt hiện 8-9 ô số cân bằng)
+                          pageSlots.push("...");
+                          for (let p = page - 2; p <= page + 2; p++)
+                            pageSlots.push(p);
+                          pageSlots.push("...");
+                          pageSlots.push(totalPages);
                         }
+                      }
 
-                        return pageSlots.map((item, idx) => {
-                          if (item === "...") {
-                            return (
-                              <Pagination.Ellipsis
-                                key={`ellipsis-${idx}`}
-                                disabled
-                              />
-                            );
-                          }
+                      return pageSlots.map((item, idx) => {
+                        if (item === "...") {
                           return (
-                            <Pagination.Item
-                              key={item}
-                              active={item === page}
-                              onClick={() => handlePageChange(item)}
-                            >
-                              {item}
-                            </Pagination.Item>
+                            <Pagination.Ellipsis
+                              key={`ellipsis-${idx}`}
+                              disabled
+                            />
                           );
-                        });
-                      })()}
+                        }
+                        return (
+                          <Pagination.Item
+                            key={item}
+                            active={item === page}
+                            onClick={() => handlePageChange(item)}
+                          >
+                            {item}
+                          </Pagination.Item>
+                        );
+                      });
+                    })()}
 
-                      <Pagination.Next
-                        disabled={pagination.page === pagination.totalPages}
-                        onClick={() => handlePageChange(pagination.page + 1)}
-                      />
-                    </Pagination>
-                  </div>
-                )}
-              </div>
-            )}
+                    <Pagination.Next
+                      disabled={pagination.page === pagination.totalPages}
+                      onClick={() => handlePageChange(pagination.page + 1)}
+                    />
+                  </Pagination>
+                </div>
+              )}
+            </LibraryResults>
           </Col>
         </Row>
       </Container>
 
       {compareList.length > 0 && (
-        <div className="position-fixed bottom-0 end-0 m-4 z-3 d-flex align-items-center gap-2 animation-slide-up">
+        <div className="public-compare-actions position-fixed bottom-0 end-0 m-4 z-3 d-flex align-items-center gap-2 animation-slide-up">
           <Button
             variant="white"
             className="bg-white rounded-circle shadow-lg border border-light p-0 d-flex align-items-center justify-content-center text-muted hover-text-danger transition-all"
@@ -933,7 +932,7 @@ const TaxonomyLibraryPage = () => {
               setCompareList([]);
               setCompareData([]);
             }}
-            title="Xóa toàn bộ danh sách so sánh"
+            aria-label="Xóa toàn bộ danh sách so sánh"
           >
             <span
               style={{

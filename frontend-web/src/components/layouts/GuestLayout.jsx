@@ -1,5 +1,5 @@
-import React from "react";
-import { Outlet, Link } from "react-router-dom";
+import React, { Suspense } from "react";
+import { Outlet, Link, useLocation } from "react-router-dom";
 import { Container, Row, Col } from "react-bootstrap";
 import {
   FaLeaf,
@@ -11,16 +11,33 @@ import {
   FaMapMarkerAlt,
 } from "react-icons/fa";
 import GuestNavbar from "./GuestNavbar";
+import "../../assets/css/guest-mobile.css";
+
+function GuestRouteLoading() {
+  return (
+    <div
+      className="guest-route-loading d-flex justify-content-center align-items-start pt-5"
+      data-guest-route-loading
+      role="status"
+    >
+      <span className="spinner-border text-success" aria-hidden="true" />
+      <span className="visually-hidden">Đang tải trang</span>
+    </div>
+  );
+}
 
 const GuestLayout = () => {
+  const { pathname } = useLocation();
   return (
-    <div className="d-flex flex-column min-vh-100">
+    <div className="guest-layout d-flex flex-column min-vh-100">
       {/* 1. NAVBAR KHÁCH */}
       <GuestNavbar />
 
       {/* 2. NỘI DUNG CHÍNH (Thay đổi theo Route) */}
       <main className="flex-grow-1">
-        <Outlet />
+        <Suspense key={pathname} fallback={<GuestRouteLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* 3. FOOTER CHUYÊN NGHIỆP */}
@@ -92,11 +109,11 @@ const GuestLayout = () => {
                 <li className="mb-2 d-flex align-items-start">
                   <FaMapMarkerAlt className="me-2 mt-1 text-success flex-shrink-0" />
                   <div className="flex-grow-1">
-                    <div className="text-nowrap">
+                    <div>
                       Trường Công Nghệ Thông Tin và Truyền Thông - Đại học Cần
                       Thơ
                     </div>
-                    <div className="text-nowrap">
+                    <div>
                       Khu 2, Đại học Cần Thơ, đường 3/2, Ninh Kiều, Cần Thơ
                     </div>
                   </div>

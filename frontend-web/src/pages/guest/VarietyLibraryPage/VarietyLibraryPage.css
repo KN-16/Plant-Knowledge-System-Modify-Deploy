@@ -18,15 +18,17 @@
 
 /* Hiệu ứng di chuột cho Card */
 .hover-card {
-  transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease;
   cursor: pointer;
 }
 
-.hover-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.12) !important;
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hover-card {
+    transition: transform 150ms ease-out;
+  }
+
+  .hover-card:hover {
+    transform: translateY(-2px);
+  }
 }
 
 /* Viền sáng khi item được chọn để so sánh */

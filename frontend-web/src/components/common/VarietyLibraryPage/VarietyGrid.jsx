@@ -38,7 +38,7 @@ const VarietyGrid = ({
 
   return (
     <Row className={`g-3 g-md-4 ${rowClasses}`}>
-      {data.map((plant) => {
+      {data.map((plant, index) => {
         const isSelected = compareList.find(
           (i) => i.variety_id === plant.variety_id,
         );
@@ -51,8 +51,7 @@ const VarietyGrid = ({
         return (
           <Col key={plant.variety_id}>
             <Card
-              className={`h-100 border-0 rounded-4 overflow-hidden shadow-sm hover-card transition-all ${isSelected ? "ring-success" : ""}`}
-              onClick={() => onNavigate(plant.variety_id)}
+              className={`h-100 border-0 rounded-4 overflow-hidden shadow-sm hover-card ${isSelected ? "ring-success" : ""}`}
             >
               {/* KHU VỰC HÌNH ẢNH */}
               {/* Chú ý: Bỏ class bg-dark để ảnh không bị ám đen, thêm overflow-hidden để giữ bo tròn khi zoom */}
@@ -63,7 +62,9 @@ const VarietyGrid = ({
                 {/* Ảnh nền chính */}
                 <PublicImage
                   src={imgUrl}
-                  className="h-100 w-100 transition-all hover-zoom"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  className="h-100 w-100"
                   style={{ objectFit: "cover" }}
                   alt={plant.common_name || plant.variety_name}
                 />
@@ -102,7 +103,13 @@ const VarietyGrid = ({
                     className="mb-0 fw-bold text-truncate text-white text-shadow-sm lh-base mt-1"
                     style={{ fontSize: "1.15rem", letterSpacing: "0.3px" }}
                   >
-                    {plant.common_name || plant.variety_name}
+                    <button
+                      type="button"
+                      className="public-card-link stretched-link text-reset"
+                      onClick={() => onNavigate(plant.variety_id)}
+                    >
+                      {plant.common_name || plant.variety_name}
+                    </button>
                   </h6>
 
                   {/* 3. Tên Tiếng Việt của Loài (Phụ trợ) */}
@@ -134,15 +141,13 @@ const VarietyGrid = ({
                 <Button
                   variant={isSelected ? "success" : "outline-success"}
                   size="sm"
-                  className="rounded-pill px-3 fw-bold d-flex align-items-center transition-all"
+                  className="public-card-compare position-relative z-2 rounded-pill px-3 fw-bold d-flex align-items-center transition-all"
                   style={{ fontSize: "0.75rem" }}
-                  onClick={(e) => {
-                    e.stopPropagation(); // Ngăn chặn sự kiện click lan truyền lên thẻ Card (dẫn tới việc chuyển trang)
-                    onToggleCompare(plant);
-                  }}
+                  aria-pressed={Boolean(isSelected)}
+                  onClick={() => onToggleCompare(plant)}
                 >
                   {isSelected ? <FaCheck className="me-1" /> : "+"}
-                  <span className="d-none d-sm-inline ms-1">
+                  <span className="ms-1">
                     {isSelected ? "Đã chọn" : "So sánh"}
                   </span>
                 </Button>

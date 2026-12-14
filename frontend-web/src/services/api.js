@@ -1,7 +1,6 @@
 // // src/services/api.js
 
 import axios from "axios";
-import Swal from "sweetalert2";
 // Base axios (KHÔNG interceptor – dùng cho refresh)
 const baseURL = import.meta.env.VITE_API_URL || "/api";
 
@@ -52,6 +51,7 @@ api.interceptors.response.use(
 
     // Không refresh khi login fail
     if (
+      !originalRequest?.url ||
       originalRequest.url.includes("/auth/login") ||
       originalRequest.url.includes("/auth/logout")
     ) {
@@ -99,6 +99,7 @@ api.interceptors.response.use(
         // Refresh fail → logout
         localStorage.removeItem("accessToken");
 
+        const { default: Swal } = await import("sweetalert2");
         await Swal.fire({
           title: "Phiên đăng nhập hết hạn",
           text: "Vui lòng đăng nhập lại.",

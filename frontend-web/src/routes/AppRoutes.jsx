@@ -45,7 +45,7 @@ const AppRoutes = () => {
         // { path: 'login', element: <Login /> },
         { path: "varieties", element: <VarietyLibraryPage /> },
         { path: "taxonomy-explorer", element: <TaxonomyExplorerPage /> },
-        // { path: 'varieties/:id', element: <VarietyDetailPage /> },
+        { path: "varieties/:id", element: <VarietyDetailPage /> },
         { path: "ai-search-results", element: <SearchResultsPage /> },
         { path: "taxonomy", element: <TaxonomyLibraryPage /> },
         { path: "taxonomy/detail/:id", element: <TaxonomyDetailPage /> },
