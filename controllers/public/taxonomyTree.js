@@ -1,5 +1,5 @@
 import { loadCommonNames } from "./commonNames.js";
-import { Op } from "sequelize";
+import { Op, literal } from "sequelize";
 import {
   Phylum,
   Class,
@@ -8,8 +8,6 @@ import {
   Genus,
   Species,
   Variety,
-  TaxonomyImage,
-  PlantImage,
 } from "../../models/index.js";
 
 export const getTaxonomyTreeSmartSelectOptions = async (req, res) => {
@@ -153,17 +151,20 @@ export const getTaxonomyTreeSmartSelectOptions = async (req, res) => {
 };
 
 const hierarchy = [
-  { model: Phylum, rank: "phylum", children: "Classes" },
-  { model: Class, rank: "class", children: "Orders" },
-  { model: Order, rank: "order", children: "Families" },
-  { model: Family, rank: "family", children: "Genera" },
-  { model: Genus, rank: "genus", children: "Species" },
-  { model: Species, rank: "species", children: "Varieties" },
+  { model: Phylum, rank: "phylum" },
+  { model: Class, rank: "class" },
+  { model: Order, rank: "order" },
+  { model: Family, rank: "family" },
+  { model: Genus, rank: "genus" },
+  { model: Species, rank: "species" },
+  { model: Variety, rank: "variety" },
 ];
+
+const pageSize = 24;
 
 function attributesAt(index) {
   const { rank } = hierarchy[index];
-  const attributes = [rank + "_id", "scientific_name", "code"];
+  const attributes = [rank + "_id", "scientific_name"];
   if (index) attributes.push(hierarchy[index - 1].rank + "_id");
   return attributes;
 }
@@ -177,128 +178,86 @@ function parentsOf(index) {
   }];
 }
 
-async function loadTaxa(filters) {
-  const selected = hierarchy.findLastIndex(({ rank }) => filters[rank + "_id"]);
-  if (selected < 0) {
-    return Promise.all(hierarchy.map(({ model }, index) =>
-      model.findAll({ attributes: attributesAt(index), raw: true }),
-    ));
-  }
+function summarizeTaxon(row, index) {
+  const { rank } = hierarchy[index];
+  return {
+    rank,
+    id: row[rank + "_id"],
+    scientific_name: row.scientific_name,
+    missingParent: index > 0 && row[hierarchy[index - 1].rank + "_id"] == null,
+  };
+}
 
-  const rows = hierarchy.map(() => []);
-  const { model, rank } = hierarchy[selected];
-  const record = await model.findByPk(filters[rank + "_id"], {
-    attributes: attributesAt(selected),
-    include: parentsOf(selected),
+async function loadTrail(index, id) {
+  const record = await hierarchy[index].model.findByPk(id, {
+    attributes: attributesAt(index),
+    include: parentsOf(index),
   });
-  if (!record) return rows;
-
-  let node = record.toJSON();
-  for (let index = selected; index >= 0 && node; index -= 1) {
-    const field = hierarchy[index].rank + "_id";
-    if (filters[field] && Number(filters[field]) !== node[field]) return hierarchy.map(() => []);
-    const parent = index ? hierarchy[index - 1].model.name : null;
-    const current = { ...node };
-    if (parent) delete current[parent];
-    rows[index] = [current];
-    node = parent ? node[parent] : null;
+  const trail = [];
+  let row = record?.toJSON();
+  for (let level = index; row; level -= 1) {
+    trail.unshift(summarizeTaxon(row, level));
+    row = level > 0 ? row[hierarchy[level - 1].model.name] : null;
   }
-
-  for (let index = selected + 1; index < hierarchy.length; index += 1) {
-    const parentId = hierarchy[index - 1].rank + "_id";
-    const ids = rows[index - 1].map((item) => item[parentId]);
-    if (!ids.length) break;
-    rows[index] = await hierarchy[index].model.findAll({
-      attributes: attributesAt(index),
-      where: { [parentId]: { [Op.in]: ids } },
-      raw: true,
-    });
-  }
-  return rows;
+  return trail;
 }
 
 export async function getTaxonomyTree(req, res, next) {
+  const { rank, parent_id: parentId, page = 1, search = "" } = req.query;
+  if (parentId && !rank) {
+    return res.status(400).json({ message: "Thiếu cấp phân loại của nhánh." });
+  }
+
+  const selected = rank ? hierarchy.findIndex((level) => level.rank === rank) : 0;
+  const index = parentId ? selected + 1 : selected;
+  const keyword = parentId ? "" : search.trim();
+
   try {
-    const rows = await loadTaxa(req.query);
-    const targets = Object.fromEntries(hierarchy.map(({ rank }, index) =>
-      [rank, new Set(rows[index].map((row) => row[rank + "_id"]))],
-    ));
-    const conditions = Object.entries(targets)
-      .filter(([, ids]) => ids.size)
-      .map(([rank, ids]) => ({ rank, id_entity: { [Op.in]: [...ids] } }));
-
-    const [taxonName, images, varieties] = await Promise.all([
-      loadCommonNames(targets),
-      conditions.length ? TaxonomyImage.findAll({
-        attributes: ["rank", "id_entity", "url", "is_external"],
-        where: { [Op.or]: conditions },
-        order: [["is_background", "DESC NULLS LAST"], ["createdAt", "DESC"]],
-        raw: true,
-      }) : [],
-      targets.species.size ? Variety.findAll({
-        attributes: ["variety_id", "scientific_name", "variant_type", "code", "species_id"],
-        where: { species_id: { [Op.in]: [...targets.species] } },
-        include: [{
-          model: PlantImage,
-          where: { is_background: true },
-          required: false,
-          limit: 1,
-          attributes: ["url"],
-        }],
-      }) : [],
-    ]);
-
-    const varietyName = await loadCommonNames({
-      variety: new Set(varieties.map((item) => item.variety_id)),
-    });
-    const imageByTaxon = new Map();
-    for (const image of images) {
-      const key = image.rank + ":" + image.id_entity;
-      if (!imageByTaxon.has(key)) imageByTaxon.set(key, image);
+    const trail = parentId ? await loadTrail(selected, parentId) : [];
+    if (parentId && !trail.length) {
+      return res.status(404).json({ message: "Không tìm thấy nhánh phân loại." });
     }
 
-    const levels = hierarchy.map(({ rank, children }, index) => new Map(rows[index].map((row) => {
-      const id = row[rank + "_id"];
-      const image = imageByTaxon.get(rank + ":" + id);
-      return [id, {
-        ...row,
-        [children]: [],
-        common_name: taxonName(rank, id),
-        english_name: taxonName(rank, id, ["eng"]),
-        thumbnail: image?.url ?? "/default-plant.png",
-        is_external_image: image?.is_external ?? true,
-      }];
-    })));
-    const orphans = { classes: [], orders: [], families: [], genera: [], species: [] };
+    const result = { trail, nodes: [], rank: hierarchy[index]?.rank ?? null, hasMore: false };
+    if (!result.rank) return res.json(result);
 
-    for (const level of levels.slice(1).entries()) {
-      const [parentIndex, nodes] = level;
-      const { rank, children } = hierarchy[parentIndex];
-      for (const node of nodes.values()) {
-        const parent = levels[parentIndex].get(node[rank + "_id"]);
-        if (parent) parent[children].push(node);
-        else {
-          node.isOrphan = true;
-          orphans[children.toLowerCase()].push(node);
-        }
-      }
+    const { model, rank: resultRank } = hierarchy[index];
+    const idField = resultRank + "_id";
+    const where = parentId ? { [rank + "_id"]: parentId } : {};
+    const options = {
+      attributes: attributesAt(index),
+      where,
+      order: [["scientific_name", "ASC"], [idField, "ASC"]],
+      limit: pageSize + 1,
+      offset: (Number(page) - 1) * pageSize,
+      raw: true,
+    };
+
+    if (keyword) {
+      const pattern = "%" + keyword.replace(/[\\%_]/g, (character) => "\\" + character) + "%";
+      where[Op.or] = [
+        { scientific_name: { [Op.iLike]: pattern } },
+        { canonical_name: { [Op.iLike]: pattern } },
+        { code: { [Op.iLike]: pattern } },
+        literal(`EXISTS (
+          SELECT 1 FROM "common_names" AS cn
+          WHERE cn.rank = $treeRank AND cn.id_entity = "${model.name}"."${idField}"
+            AND cn.name ILIKE $treePattern
+        )`),
+      ];
+      options.bind = { treeRank: resultRank, treePattern: pattern };
     }
 
-    for (const variety of varieties) {
-      const id = variety.variety_id;
-      levels.at(-1).get(variety.species_id)?.Varieties.push({
-        variety_id: id,
-        common_name: varietyName("variety", id),
-        english_name: varietyName("variety", id, ["eng"]),
-        variety_name: variety.scientific_name,
-        variant_type: variety.variant_type,
-        code: variety.code,
-        species_id: variety.species_id,
-        thumbnail: variety.PlantImages?.[0]?.url ?? "/default-plant.png",
-      });
-    }
-
-    res.json({ success: true, tree: [...levels[0].values()], orphans });
+    const rows = await model.findAll(options);
+    const nodes = rows.slice(0, pageSize).map((row) => summarizeTaxon(row, index));
+    const name = await loadCommonNames({ [resultRank]: new Set(nodes.map(({ id }) => id)) });
+    result.nodes = nodes.map((node) => ({
+      ...node,
+      common_name: name(resultRank, node.id),
+      english_name: name(resultRank, node.id, ["eng"]),
+    }));
+    result.hasMore = rows.length > pageSize;
+    res.json(result);
   } catch (error) {
     next(error);
   }

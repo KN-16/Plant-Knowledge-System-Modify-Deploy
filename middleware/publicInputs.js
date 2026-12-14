@@ -4,7 +4,7 @@ const ranks = new Set(["phylum", "class", "order", "family", "genus", "species",
 const sorts = new Set(["name_asc", "name_desc", "view_count_asc", "view_count_desc", "image_count_asc", "image_count_desc"]);
 const pickers = new Set(["default", "family", "genus", "species", "all"]);
 const languages = new Set(["vie", "eng", "other"]);
-const ids = ["phylum_id", "class_id", "order_id", "family_id", "genus_id", "species_id", "dist_province_id"];
+const ids = ["phylum_id", "class_id", "order_id", "family_id", "genus_id", "species_id", "dist_province_id", "parent_id"];
 const decimals = ["leaf_length_min", "leaf_width_min", "petiole_length_min", "stem_height_min"];
 
 function integer(value, min, max) {
