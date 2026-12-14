@@ -1,17 +1,14 @@
-FROM node:18-alpine
+FROM node:22-bookworm-slim
 
 WORKDIR /app
+ENV NODE_ENV=production
 
-# Copy file config và cài package trước để tận dụng cache của Docker
-COPY package*.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
-# Copy toàn bộ source code
-COPY . .
+COPY --chown=node:node . .
+RUN install -d -o node -g node /app/uploads /app/uploads/images
 
-# Port mà backend của bạn lắng nghe (ví dụ 5000)
+USER node
 EXPOSE 3000
-
-# Lệnh chạy BE (Tùy theo cấu hình package.json của bạn)
-CMD ["npm", "start"]
-# CMD ["sh", "-c", "node seed.js && npm start"]
+CMD ["node", "server.js"]

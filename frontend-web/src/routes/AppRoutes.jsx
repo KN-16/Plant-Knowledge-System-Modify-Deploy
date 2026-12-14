@@ -1,11 +1,11 @@
 import { useRoutes, Navigate } from "react-router-dom";
 import { Suspense, lazy } from "react";
 import Loading from "../components/common/Loading";
-import AdminLayout from "../components/layouts/AdminLayout";
 import GuestLayout from "../components/layouts/GuestLayout";
 import ProtectedRoute from "./ProtectedRoute";
 
 // Lazy Load Pages
+const AdminLayout = lazy(() => import("../components/layouts/AdminLayout"));
 const Login = lazy(() => import("../pages/auth/Login"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const HomePage = lazy(() => import("../pages/guest/HomePage/index"));

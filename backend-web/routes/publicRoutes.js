@@ -1,18 +1,26 @@
 import express from "express";
 import {
   getHomeData,
-  getVarietyDetail,
+  checkHealth,
+} from "../controllers/public/home.js";
+import {
   getPublicVarietiesList,
   getCompareVarieties,
-  getTaxonomyTree,
+  getVarietyDetail,
   incrementViewCount,
-  checkHealth,
+} from "../controllers/public/varieties.js";
+import {
   getTaxonomyPageSmartSelectOptions,
   getTaxonomyList,
   getCompareDataTaxonomy,
+} from "../controllers/public/taxonomyLibrary.js";
+import {
   getTaxonomyDetail,
+} from "../controllers/public/taxonomyDetail.js";
+import {
   getTaxonomyTreeSmartSelectOptions,
-} from "../controllers/publicController.js";
+  getTaxonomyTree,
+} from "../controllers/public/taxonomyTree.js";
 const router = express.Router();
 
 router.get("/home-data", getHomeData);

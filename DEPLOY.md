@@ -1,0 +1,27 @@
+# Deploy PlantDB
+
+Run Docker Compose from the repository root. The frontend serves the React app and proxies `/api/` and `/uploads/` to the backend on the Compose network. PostgreSQL runs at the endpoint configured in the root `.env`. It needs the PlantDB schema and data before the first startup.
+
+## Start the web app
+
+Keep the root `.env` on the deployment host. The backend reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and the existing JWT settings from this file. `DB_HOST` must be reachable from the backend container. For a PostgreSQL endpoint with a trusted TLS certificate, set `DB_SSL=true`. Provide the database CA with `NODE_EXTRA_CA_CERTS` if the endpoint uses a private CA.
+
+```sh
+docker compose config --services
+docker compose up -d --build
+docker compose ps
+```
+
+Open `http://localhost` or the deployment host's address. Set `HTTP_PORT` in `.env` to change the published port. Verify backend readiness at `/api/public/health` on the same address. The backend authenticates with PostgreSQL on startup and serves the existing schema without running a migration or seed.
+
+## Existing book scans
+
+The book scans are stored in `backend-web/uploads.zip` and tracked with Git LFS. Keep this archive in the repository until the scans have been migrated to a free S3 bucket and verified in PlantDB.
+
+On the deployment host, run `git lfs pull --include="backend-web/uploads.zip"` and extract the archive into `backend-web`. It contains the `uploads/` directory used by records with `/uploads/` URLs. The default Docker volume starts empty.
+
+Set `PLANT_UPLOADS_DIR=./backend-web/uploads` in `.env` and recreate the backend with `docker compose up -d backend`. The container runs as UID 1000. The mounted files must be readable, and the directory must allow that user to create `images/` if it is absent.
+
+## Run the source locally
+
+Use Node.js 22 or later. In `backend-web`, run `npm ci` and `npm run dev` to use the same root `.env`. In a second terminal in `frontend-web`, run `npm ci` and `npm run dev`. Vite proxies API and media requests to port 3000.

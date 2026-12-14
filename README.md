@@ -1,5 +1,7 @@
 # 🌿 Plant Knowledge & CBIR-Based Identification System
 
+> For the current web deployment, follow [Deploy PlantDB](DEPLOY.md). The full-stack architecture and commands below are historical.
+
 A comprehensive full-stack system for managing **plant taxonomy, botanical knowledge, morphology, and distribution data**. The system integrates an AI service capable of extracting CNN feature vectors from plant images and performing high-dimensional similarity searches using PostgreSQL's `pgvector`.
 
 Designed for production-readiness, the entire infrastructure (Frontend, Backend Web, AI Service, Database, and Message Broker) is fully containerized via Docker.

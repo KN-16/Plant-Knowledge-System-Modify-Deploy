@@ -1,7 +1,5 @@
 node_modules
-.env.development
+dist
+.env*
 .git
-.gitignore
-package-lock.json
-Dockerfile
-.dockerignore
+npm-debug.log*

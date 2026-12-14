@@ -1,24 +1,24 @@
-// config/database.js
-
-import { Sequelize } from "sequelize";
 import "dotenv/config";
+import { Sequelize } from "sequelize";
 
-const sequelize = new Sequelize(
-  process.env.DB_NAME || "plant_knowledge_db",
-  process.env.DB_USER || "admin",
-  process.env.DB_PASS || "adminpass",
-  {
-    host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT) || 5432,
-    dialect: "postgres",
-    logging: false, // Tắt log query cho gọn
-    pool: {
-      max: 5,
-      min: 0,
-      acquire: 30000,
-      idle: 10000,
-    },
+const { DB_NAME, DB_USER, DB_PASS, DB_HOST, DB_PORT, DB_SSL } = process.env;
+
+if (!DB_NAME || !DB_USER || !DB_HOST || DB_PASS === undefined) {
+  throw new Error("Set DB_NAME, DB_USER, DB_HOST and DB_PASS before starting the backend.");
+}
+
+const sequelize = new Sequelize(DB_NAME, DB_USER, DB_PASS, {
+  host: DB_HOST,
+  port: Number(DB_PORT || 5432),
+  dialect: "postgres",
+  dialectOptions: DB_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : undefined,
+  logging: false,
+  pool: {
+    max: 5,
+    min: 0,
+    acquire: 30000,
+    idle: 10000,
   },
-);
+});
 
 export default sequelize;

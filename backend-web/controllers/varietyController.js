@@ -11,7 +11,6 @@ import {
   Genus,
   Species,
 } from "../models/index.js";
-import { pushToQueue } from "../config/rabbitmq.js";
 import { deleteImage } from "../middleware/uploadMiddleware.js";
 import { UI_MAPPINGS } from "../models/enums.js";
 import { Op } from "sequelize";
