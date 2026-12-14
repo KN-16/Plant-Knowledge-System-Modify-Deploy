@@ -1,3 +1,4 @@
+import { useLocale } from "../../i18n/useLocale";
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { Container, Row, Col, Card, Spinner, Modal } from "react-bootstrap";
@@ -7,22 +8,13 @@ import AIPartCarousel from "../../components/common/AIPartCarousel";
 import publicService from "../../services/publicService";
 
 const SearchResultsPage = () => {
+  const { t } = useLocale();
   const { state } = useLocation();
 
   const imageBase64 = state?.imageBase64;
   const croppedBase64 = state?.croppedBase64 || imageBase64;
 
   const parts = state?.parts?.split(",") || [];
-  const bbox =
-    state?.bbox_x !== undefined
-      ? {
-          x: parseFloat(state.bbox_x),
-          y: parseFloat(state.bbox_y),
-          w: parseFloat(state.bbox_w),
-          h: parseFloat(state.bbox_h),
-        }
-      : { x: 0, y: 0, w: 100, h: 100 };
-
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
@@ -31,58 +23,44 @@ const SearchResultsPage = () => {
   const [enlargedImg, setEnlargedImage] = useState(null);
 
   useEffect(() => {
-    const fetchAISearch = async () => {
-      if (!imageBase64) return;
+    if (!imageBase64) return;
+    const request = new AbortController();
+    const inputParts = state?.parts?.split(",") || [];
+    const inputBounds = state?.bbox_x === undefined
+      ? { x: 0, y: 0, w: 100, h: 100 }
+      : { x: Number(state.bbox_x), y: Number(state.bbox_y), w: Number(state.bbox_w), h: Number(state.bbox_h) };
 
-      // THÊM DÒNG NÀY: Reset lại trạng thái loading mỗi khi bắt đầu tìm kiếm mới
-      setLoading(true);
-      setResults({}); // Xóa kết quả cũ đi cho sạch giao diện
-
-      try {
-        const response = await publicService.aiSearchImage(
-          imageBase64,
-          bbox,
-          parts,
-        );
-        setResults(response.results);
-      } catch (error) {
-        console.error("Lỗi tìm kiếm AI:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAISearch();
-  }, [
-    imageBase64,
-    state?.bbox_x,
-    state?.bbox_y,
-    state?.bbox_w,
-    state?.bbox_h,
-    state?.parts,
-  ]);
+    publicService.aiSearchImage(imageBase64, inputBounds, inputParts, request.signal)
+      .then((response) => {
+        if (!request.signal.aborted) setResults(response.results);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!request.signal.aborted) setLoading(false);
+      });
+    return () => request.abort();
+  }, [imageBase64, state]);
 
   if (!imageBase64)
     return (
-      <div className="text-center mt-5">Không có dữ liệu ảnh đầu vào.</div>
+      <div className="text-center mt-5">{t("Không có dữ liệu ảnh đầu vào.")}</div>
     );
 
   return (
     <Container className="py-5">
       <Helmet>
-        <title>PlantDB | Kết quả tìm kiếm ảnh</title>
+        <title>{t("PlantDB | Kết quả tìm kiếm ảnh")}</title>
         <meta
           name="description"
           content="Kết quả tìm kiếm thực vật bằng ảnh trên PlantDB - hệ thống cơ sở dữ liệu hình thái thực vật, hỗ trợ tra cứu, định danh và nghiên cứu đa dạng sinh học với sự hỗ trợ của AI."
         />
       </Helmet>
-      <h2 className="fw-bolder text-success mb-4">Kết quả Nhận diện AI</h2>
+      <h2 className="fw-bolder text-success mb-4">{t("Kết quả Nhận diện AI")}</h2>
 
       <Row className="mb-5">
         <Col md={4}>
           <Card className="border-0 shadow-sm rounded-4 overflow-hidden position-relative">
-            <Card.Header className="bg-dark bg-opacity-75 text-white text-center small fw-medium py-2">
-              Ảnh vùng chọn tìm kiếm
-            </Card.Header>
+            <Card.Header className="bg-dark bg-opacity-75 text-white text-center small fw-medium py-2">{t("Ảnh vùng chọn tìm kiếm")}</Card.Header>
             {/* Thêm wrapper 'image-zoom-container' để quản lý hiệu ứng hover */}
             <div
               className="bg-light d-flex align-items-center justify-content-center p-3 position-relative image-zoom-container"
@@ -104,13 +82,11 @@ const SearchResultsPage = () => {
         </Col>
 
         <Col md={8} className="d-flex flex-column justify-content-center">
-          <h5 className="fw-bold">Phân tích hệ thống</h5>
-          <p className="text-muted">
-            Hệ thống đang đối chiếu hình ảnh với cơ sở dữ liệu dựa trên các bộ
-            phận:{" "}
+          <h5 className="fw-bold">{t("Phân tích hệ thống")}</h5>
+          <p className="text-muted">{t("Hệ thống đang đối chiếu hình ảnh với cơ sở dữ liệu dựa trên các bộ phận:")}{" "}
             {parts
               .map((part) =>
-                part === "Leaf" ? "Lá" : part === "Stem" ? "Thân" : "Hoa",
+                part === "Leaf" ? t("Lá") : part === "Stem" ? t("Thân") : "Hoa",
               )
               .join(", ")}
             .
@@ -118,10 +94,8 @@ const SearchResultsPage = () => {
           {loading && (
             <div className="p-4 bg-light rounded-4 text-center mt-3 border border-success border-opacity-25">
               <Spinner animation="grow" variant="success" className="mb-3" />
-              <h6 className="text-success fw-bold">Đang tìm kiếm...</h6>
-              <small className="text-muted">
-                Quá trình này có thể mất vài giây.
-              </small>
+              <h6 className="text-success fw-bold">{t("Đang tìm kiếm...")}</h6>
+              <small className="text-muted">{t("Quá trình này có thể mất vài giây.")}</small>
             </div>
           )}
         </Col>
@@ -130,9 +104,8 @@ const SearchResultsPage = () => {
       {!loading &&
         parts.map((part) => (
           <div key={part} className="mb-5 border-top pt-4">
-            <h4 className="fw-bold mb-3 d-flex align-items-center">
-              Kết quả tương đồng:{" "}
-              {part === "Leaf" ? "Lá" : part === "Stem" ? "Thân" : "Hoa"}
+            <h4 className="fw-bold mb-3 d-flex align-items-center">{t("Kết quả tương đồng:")}{" "}
+              {part === "Leaf" ? t("Lá") : part === "Stem" ? t("Thân") : "Hoa"}
             </h4>
 
             {results[part]?.length > 0 ? (
@@ -144,9 +117,7 @@ const SearchResultsPage = () => {
                 isModalOpen={!!enlargedImg}
               />
             ) : (
-              <div className="text-muted fst-italic">
-                Không tìm thấy dữ liệu tương đồng phù hợp.
-              </div>
+              <div className="text-muted fst-italic">{t("Không tìm thấy dữ liệu tương đồng phù hợp.")}</div>
             )}
           </div>
         ))}

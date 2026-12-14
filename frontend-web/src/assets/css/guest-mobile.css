@@ -287,3 +287,33 @@ html:has([data-library-results][aria-busy="true"]) {
     animation: none !important;
   }
 }
+
+.guest-language {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.guest-quick-search {
+  flex: 1 1 20rem;
+  max-width: 31rem;
+}
+
+.guest-quick-search .form-select {
+  flex: 0 0 7rem;
+}
+
+.guest-quick-search .form-control {
+  min-width: 0;
+}
+
+.public-comparison-status {
+  position: fixed;
+  inset-inline-start: 50%;
+  inset-block-end: 6.5rem;
+  width: min(26rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+  z-index: 1025;
+  border-radius: 0.8rem;
+  background: white;
+  box-shadow: 0 4px 24px rgb(0 0 0 / 10%);
+}

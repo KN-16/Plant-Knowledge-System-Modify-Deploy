@@ -1,7 +1,9 @@
+import { useLocale } from "../../i18n/useLocale";
 import React from "react";
 import { Spinner } from "react-bootstrap";
 
 const Loading = ({ fullScreen = false }) => {
+  const { t } = useLocale();
   if (fullScreen) {
     return (
       <div
@@ -14,7 +16,7 @@ const Loading = ({ fullScreen = false }) => {
             variant="success"
             style={{ width: "3rem", height: "3rem" }}
           />
-          <p className="mt-2 text-muted fw-bold">Đang tải dữ liệu...</p>
+          <p className="mt-2 text-muted fw-bold">{t("Đang tải dữ liệu…")}</p>
         </div>
       </div>
     );

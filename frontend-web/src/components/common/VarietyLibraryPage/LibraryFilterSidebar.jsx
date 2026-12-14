@@ -1,3 +1,4 @@
+import { useLocale } from "../../../i18n/useLocale";
 import React, { useState } from "react";
 import {
   Card,
@@ -43,6 +44,7 @@ const LibraryFilterSidebar = ({
   setLocalGenusOptions,
   setLocalSpeciesOptions,
 }) => {
+  const { t } = useLocale();
   const [showSearchGuide, setShowSearchGuide] = useState(false);
 
   const toggleSection = (section) => {
@@ -65,7 +67,7 @@ const LibraryFilterSidebar = ({
           <div className="d-flex justify-content-between align-items-center mb-3">
             <h6 className="fw-bold mb-0 text-success">
               <FaFilter className="me-2" />{" "}
-              {isExpanded ? "Bộ Lọc Nâng Cao" : "Bộ Lọc"}
+              {isExpanded ? t("Bộ Lọc Nâng Cao") : t("Bộ Lọc")}
             </h6>
             <div className="d-flex align-items-center">
               {/* Nút phóng to/thu nhỏ như Admin */}
@@ -73,7 +75,7 @@ const LibraryFilterSidebar = ({
                 variant="link"
                 className="text-muted p-0 text-decoration-none me-3 d-none d-lg-block hover-text-success transition-all"
                 onClick={onToggleExpand}
-                title={isExpanded ? "Thu gọn bộ lọc" : "Mở rộng bộ lọc"}
+                title={isExpanded ? t("Thu gọn bộ lọc") : t("Mở rộng bộ lọc")}
               >
                 {isExpanded ? (
                   <FaCompressAlt size={16} />
@@ -88,8 +90,7 @@ const LibraryFilterSidebar = ({
                 className="text-danger fw-bold rounded-pill px-3"
                 onClick={onReset}
               >
-                <FaRedo size={12} className="me-1" /> Làm mới
-              </Button>
+                <FaRedo size={12} className="me-1" /> {t("Làm mới")}</Button>
             </div>
           </div>
 
@@ -102,17 +103,14 @@ const LibraryFilterSidebar = ({
             {/* 1. THANH TÌM KIẾM TEXT */}
             <Form.Group className="mb-4">
               <div className="d-flex justify-content-between align-items-end mb-2">
-                <Form.Label className="small fw-bold text-dark mb-0">
-                  Từ khóa tự do
-                </Form.Label>
+                <Form.Label className="small fw-bold text-dark mb-0">{t("Từ khóa tự do")}</Form.Label>
                 {/* NÚT MỞ MODAL HƯỚNG DẪN */}
                 <Button
                   variant="link"
                   className="p-0 text-success text-decoration-none small d-flex align-items-center fw-medium"
                   onClick={() => setShowSearchGuide(true)}
                 >
-                  <FaQuestionCircle className="me-1" /> Hướng dẫn tìm kiếm
-                </Button>
+                  <FaQuestionCircle className="me-1" /> {t("Hướng dẫn tìm kiếm")}</Button>
               </div>
               <InputGroup className="shadow-sm rounded-pill overflow-hidden border border-success border-opacity-25">
                 <InputGroup.Text className="bg-light border-0 text-success">
@@ -120,7 +118,10 @@ const LibraryFilterSidebar = ({
                 </InputGroup.Text>
                 <Form.Control
                   name="search"
-                  placeholder="Xem hướng dẫn tìm kiếm..."
+                  type="search"
+                  maxLength={120}
+                  aria-label={t("Từ khóa tự do")}
+                  placeholder={t("Tên cây, danh pháp hoặc mã")}
                   value={filters.search || ""}
                   onChange={onFilterChange}
                   className="border-0 ps-0 shadow-none bg-light"
@@ -136,17 +137,14 @@ const LibraryFilterSidebar = ({
               {/* 2. PHÂN LOẠI HỌC (Luôn mở) */}
               <Accordion.Item eventKey="tax">
                 <Accordion.Header>
-                  <FaDna className="me-2 text-muted" /> Phân loại học
-                </Accordion.Header>
+                  <FaDna className="me-2 text-muted" /> {t("Phân loại học")}</Accordion.Header>
                 <Accordion.Body className="px-0 pt-1 pb-3">
                   {/* GỌI COMPONENT SMART SELECT TẠI ĐÂY */}
                   <Form.Group className="mb-2">
-                    <Form.Label className="small fw-bold text-muted mb-1">
-                      Họ Thực vật
-                    </Form.Label>
+                    <Form.Label className="small fw-bold text-muted mb-1">{t("Họ Thực vật")}</Form.Label>
                     <SmartSelect
-                      label="Họ"
-                      placeholder="Chọn Họ..."
+                      label={t("Họ")}
+                      placeholder={t("Chọn Họ...")}
                       onChange={(option) => {
                         if (option.value) {
                           setLocalGenusOptions(
@@ -189,8 +187,8 @@ const LibraryFilterSidebar = ({
                       Chi (Genus)
                     </Form.Label>
                     <SmartSelect
-                      label="Chi"
-                      placeholder="Chọn Chi..."
+                      label={t("Chi")}
+                      placeholder={t("Chọn Chi...")}
                       onChange={(option) => {
                         if (option.value)
                           setLocalSpeciesOptions(
@@ -238,12 +236,10 @@ const LibraryFilterSidebar = ({
                     />
                   </Form.Group>
                   <Form.Group className="mb-2">
-                    <Form.Label className="small fw-bold text-muted mb-1">
-                      Loài (Species)
-                    </Form.Label>
+                    <Form.Label className="small fw-bold text-muted mb-1">{t("Loài (Species)")}</Form.Label>
                     <SmartSelect
-                      label="Loài"
-                      placeholder="Chọn Loài..."
+                      label={t("Loài")}
+                      placeholder={t("Chọn Loài...")}
                       onChange={(option) => {
                         onFilterChange({
                           target: {
@@ -281,77 +277,20 @@ const LibraryFilterSidebar = ({
                 </Accordion.Body>
               </Accordion.Item>
 
-              {/* 3. SINH HỌC CƠ BẢN */}
-              <Accordion.Item eventKey="bio">
-                <Accordion.Header>
-                  <FaSeedling className="me-2 text-muted" /> Đặc điểm Sinh học
-                </Accordion.Header>
-                <Accordion.Body className="px-0 pt-1 pb-3">
-                  <Form.Group className="mb-3">
-                    <Form.Label className="small fw-bold text-muted mb-1">
-                      Dạng sống
-                    </Form.Label>
-                    <Form.Select
-                      size="sm"
-                      name="life_form"
-                      value={filters.life_form || ""}
-                      onChange={onFilterChange}
-                    >
-                      <option value="">Tất cả</option>
-                      {Object.entries(uiMapping?.LIFE_FORM || {}).map(
-                        ([key, value]) => (
-                          <option key={key} value={key}>
-                            {value}
-                          </option>
-                        ),
-                      )}
-                    </Form.Select>
-                  </Form.Group>
-                  <Row className="g-2 mt-2">
-                    <Col xs={6}>
-                      <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1">
-                          Trạng thái Hoa
-                        </Form.Label>
-                        <Form.Select
-                          size="sm"
-                          name="is_flowering"
-                          value={filters.is_flowering || ""}
-                          onChange={onFilterChange}
-                        >
-                          <option value="">Tất cả (Không quan tâm)</option>
-                          <option value="true">Có hoa</option>
-                          <option value="false">Không có hoa</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-
-                    <Col xs={6}>
-                      <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1">
-                          Trạng thái Quả
-                        </Form.Label>
-                        <Form.Select
-                          size="sm"
-                          name="is_fruiting"
-                          value={filters.is_fruiting || ""}
-                          onChange={onFilterChange}
-                        >
-                          <option value="">Tất cả (Không quan tâm)</option>
-                          <option value="true">Có quả</option>
-                          <option value="false">Không có quả</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-                  </Row>
-                </Accordion.Body>
-              </Accordion.Item>
+              <Form.Group controlId="variety-type" className="mb-3">
+                <Form.Label className="small fw-bold">{t("Loại biến thể")}</Form.Label>
+                <Form.Select size="sm" name="variant_type" value={filters.variant_type || ""} onChange={onFilterChange}>
+                  <option value="">{t("Tất cả biến thể")}</option>
+                  {Object.entries(uiMapping.VARIANT_TYPE ?? {}).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
 
               {/* 4. HÌNH THÁI LÁ (Có nút bật tắt) */}
               <div className="d-flex justify-content-between align-items-center mt-3 mb-2 px-1">
                 <span className="fw-bold text-dark d-flex align-items-center">
-                  <FaLeaf className="me-2 text-success" /> Hình thái Lá
-                </span>
+                  <FaLeaf className="me-2 text-success" /> {t("Hình thái Lá")}</span>
                 <Form.Check
                   type="switch"
                   checked={activeSections.leaf}
@@ -368,7 +307,7 @@ const LibraryFilterSidebar = ({
                         value={filters.leaf_type || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">Kiểu lá...</option>
+                        <option value="">{t("Kiểu lá...")}</option>
                         {Object.entries(uiMapping?.LEAF_TYPE || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -385,7 +324,7 @@ const LibraryFilterSidebar = ({
                         value={filters.leaf_shape || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">Hình dạng...</option>
+                        <option value="">{t("Hình dạng...")}</option>
                         {Object.entries(uiMapping?.LEAF_SHAPE || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -402,7 +341,7 @@ const LibraryFilterSidebar = ({
                         value={filters.leaf_arrangement || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">Cách mọc...</option>
+                        <option value="">{t("Cách mọc...")}</option>
                         {Object.entries(uiMapping?.LEAF_ARRANGEMENT || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -419,7 +358,7 @@ const LibraryFilterSidebar = ({
                         value={filters.leaf_margin || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">Mép lá...</option>
+                        <option value="">{t("Mép lá...")}</option>
                         {Object.entries(uiMapping?.LEAF_MARGIN || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -437,9 +376,7 @@ const LibraryFilterSidebar = ({
 
                     <Col xs={6}>
                       <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">
-                          Dài tối thiểu
-                        </Form.Label>
+                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">{t("Dài tối thiểu")}</Form.Label>
                         <Form.Control
                           size="sm"
                           type="number"
@@ -455,9 +392,7 @@ const LibraryFilterSidebar = ({
                     </Col>
                     <Col xs={6}>
                       <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">
-                          Rộng tối thiểu
-                        </Form.Label>
+                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">{t("Rộng tối thiểu")}</Form.Label>
                         <Form.Control
                           size="sm"
                           type="number"
@@ -473,8 +408,7 @@ const LibraryFilterSidebar = ({
                     </Col>
                     <Col xs={6}>
                       <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate ">
-                          Dài cuống tối thiểu{" "}
+                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate ">{t("Dài cuống tối thiểu")}{" "}
                         </Form.Label>
                         <Form.Control
                           size="sm"
@@ -496,8 +430,7 @@ const LibraryFilterSidebar = ({
               {/* 5. HÌNH THÁI THÂN */}
               <div className="d-flex justify-content-between align-items-center mt-3 mb-2 px-1">
                 <span className="fw-bold text-dark d-flex align-items-center">
-                  <FaTree className="me-2 text-warning" /> Thân
-                </span>
+                  <FaTree className="me-2 text-warning" /> {t("Thân")}</span>
                 <Form.Check
                   type="switch"
                   checked={activeSections.stem}
@@ -506,9 +439,7 @@ const LibraryFilterSidebar = ({
               </div>
               {activeSections.stem && (
                 <div className="p-3 bg-light rounded-3 mb-3 border">
-                  <div className="small fw-bold text-muted mb-2">
-                    Đặc điểm Thân
-                  </div>
+                  <div className="small fw-bold text-muted mb-2">{t("Đặc điểm Thân")}</div>
                   <Row className="g-2 mb-3">
                     <Col xs={6}>
                       <Form.Select
@@ -517,7 +448,7 @@ const LibraryFilterSidebar = ({
                         value={filters.stem_type || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">Loại thân...</option>
+                        <option value="">{t("Loại thân...")}</option>
                         {Object.entries(uiMapping?.STEM_TYPE || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -534,7 +465,7 @@ const LibraryFilterSidebar = ({
                         value={filters.stem_surface || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">Bề mặt thân...</option>
+                        <option value="">{t("Bề mặt thân...")}</option>
                         {Object.entries(uiMapping?.STEM_SURFACE || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -546,25 +477,21 @@ const LibraryFilterSidebar = ({
                     </Col>
                     <Col xs={6}>
                       <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">
-                          Màu thân
-                        </Form.Label>
+                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">{t("Màu thân")}</Form.Label>
                         <Form.Control
                           size="sm"
                           type="text"
                           name="stem_color"
                           value={filters.stem_color || ""}
                           onChange={onFilterChange}
-                          placeholder="Nhập màu..."
+                          placeholder={t("Nhập màu...")}
                         />
                       </Form.Group>
                     </Col>
 
                     <Col xs={6}>
                       <Form.Group>
-                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">
-                          Cao tối thiểu
-                        </Form.Label>
+                        <Form.Label className="small fw-bold text-muted mb-1 text-truncate w-100">{t("Cao tối thiểu")}</Form.Label>
                         <Form.Control
                           size="sm"
                           type="number"
@@ -574,7 +501,7 @@ const LibraryFilterSidebar = ({
                           value={filters.stem_height_min || ""}
                           onChange={onFilterChange}
                           onKeyDown={handleNumberInput}
-                          placeholder="Mét (m)"
+                          placeholder={t("Mét (m)")}
                         />
                       </Form.Group>
                     </Col>
@@ -595,9 +522,7 @@ const LibraryFilterSidebar = ({
               </div>
               {activeSections.flower && (
                 <div className="p-3 bg-light rounded-3 mb-3 border">
-                  <div className="small fw-bold text-muted mb-2">
-                    Đặc điểm Hoa
-                  </div>
+                  <div className="small fw-bold text-muted mb-2">{t("Đặc điểm Hoa")}</div>
                   <Row className="g-2">
                     <Col xs={12}>
                       <Form.Select
@@ -606,9 +531,7 @@ const LibraryFilterSidebar = ({
                         value={filters.inflorescence || ""}
                         onChange={onFilterChange}
                       >
-                        <option value="">
-                          Cụm hoa (Inflorescence) (Tất cả)
-                        </option>
+                        <option value="">{t("Cụm hoa (Inflorescence) (Tất cả)")}</option>
                         {Object.entries(uiMapping?.INFLORESCENCE || {}).map(
                           ([key, value]) => (
                             <option key={key} value={key}>
@@ -626,7 +549,7 @@ const LibraryFilterSidebar = ({
                           name="flower_color"
                           value={filters.flower_color || ""}
                           onChange={onFilterChange}
-                          placeholder="Màu hoa..."
+                          placeholder={t("Màu hoa...")}
                         />
                       </Form.Group>
                     </Col>
@@ -641,7 +564,7 @@ const LibraryFilterSidebar = ({
                           value={filters.flower_petal_count || ""}
                           onChange={onFilterChange}
                           onKeyDown={handleNumberInput}
-                          placeholder="Số cánh hoa"
+                          placeholder={t("Số cánh hoa")}
                         />
                       </Form.Group>
                     </Col>
@@ -652,8 +575,7 @@ const LibraryFilterSidebar = ({
               {/* 6. PHÂN BỐ ĐỊA LÝ (Có nút bật tắt) */}
               <div className="d-flex justify-content-between align-items-center mt-3 mb-2 px-1">
                 <span className="fw-bold text-dark d-flex align-items-center">
-                  <FaMapMarkerAlt className="me-2 text-danger" /> Phân Bố
-                </span>
+                  <FaMapMarkerAlt className="me-2 text-danger" /> {t("Phân Bố")}</span>
                 <Form.Check
                   type="switch"
                   checked={activeSections.distribution}
@@ -664,8 +586,8 @@ const LibraryFilterSidebar = ({
                 <div className="p-3 bg-light rounded-3 mb-3 border">
                   <Form.Group className="mb-2">
                     <SmartSelect
-                      label="Tỉnh/Thành phố"
-                      placeholder="Chọn Tỉnh/Thành phố..."
+                      label={t("Tỉnh/Thành phố")}
+                      placeholder={t("Chọn Tỉnh/Thành phố...")}
                       onChange={(option) => {
                         onFilterChange({
                           target: {
@@ -687,7 +609,7 @@ const LibraryFilterSidebar = ({
                       value={filters.dist_status || ""}
                       onChange={onFilterChange}
                     >
-                      <option value="">Tình trạng phân bố...</option>
+                      <option value="">{t("Tình trạng phân bố...")}</option>
                       {Object.entries(uiMapping?.DISTRIBUTION_STATUS || {}).map(
                         ([key, value]) => (
                           <option key={key} value={key}>
@@ -704,7 +626,7 @@ const LibraryFilterSidebar = ({
                       name="dist_description"
                       value={filters.dist_description || ""}
                       onChange={onFilterChange}
-                      placeholder="Nơi sống (Ven suối, đồi núi...)"
+                      placeholder={t("Nơi sống (Ven suối, đồi núi...)")}
                     />
                   </Form.Group>
                 </div>
@@ -721,9 +643,7 @@ const LibraryFilterSidebar = ({
                 type="submit"
                 className="w-100 rounded-pill fw-bolder shadow-sm py-2"
                 style={{ letterSpacing: "1px" }}
-              >
-                ÁP DỤNG LỌC DỮ LIỆU
-              </Button>
+              >{t("ÁP DỤNG LỌC DỮ LIỆU")}</Button>
             </div>
           </Form>
         </Card.Body>
@@ -740,9 +660,7 @@ const LibraryFilterSidebar = ({
           className="bg-success text-white border-0 rounded-top-4"
         >
           <Modal.Title className="fw-bold d-flex align-items-center fs-5">
-            <FaLightbulb className="me-2 text-warning" /> Cẩm Nang Tra Cứu Dữ
-            Liệu
-          </Modal.Title>
+            <FaLightbulb className="me-2 text-warning" /> {t("Cẩm Nang Tra Cứu Dữ Liệu")}</Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-4 bg-light">
           <Row className="g-4">
@@ -750,29 +668,20 @@ const LibraryFilterSidebar = ({
               <Card className="border-0 shadow-sm h-100">
                 <Card.Body>
                   <h6 className="fw-bold text-success border-bottom pb-2">
-                    <FaSearch className="me-2" /> Ô "Từ khóa tự do" tìm gì?
-                  </h6>
+                    <FaSearch className="me-2" /> {t("Ô \"Từ khóa tự do\" tìm gì?")}</h6>
                   <ul className="list-unstyled mb-0 small mt-3 text-muted lh-lg">
                     <li>
                       <FaCheckCircle className="text-success me-2" />{" "}
-                      <strong>Tên gọi:</strong> Tên Tiếng Việt, tên khoa học,
-                      tên đồng nghĩa (Synonyms), tên địa phương.
-                    </li>
+                      <strong>{t("Tên gọi:")}</strong> {t("Tên Tiếng Việt, tên khoa học, tên đồng nghĩa (Synonyms), tên địa phương.")}</li>
                     <li>
                       <FaCheckCircle className="text-success me-2" />{" "}
-                      <strong>Mã định danh:</strong> Mã tra cứu hệ thống (VD:
-                      VAR-0001, SPC-102).
-                    </li>
+                      <strong>{t("Mã định danh:")}</strong> {t("Mã tra cứu hệ thống (VD: VAR-0001, SPC-102).")}</li>
                     <li>
                       <FaCheckCircle className="text-success me-2" />{" "}
-                      <strong>Đặc điểm nổi bật:</strong> Mô tả hình thái dị biệt
-                      (VD: rễ sần sùi, lá có mùi thơm).
-                    </li>
+                      <strong>{t("Đặc điểm nổi bật:")}</strong> {t("Mô tả hình thái dị biệt (VD: rễ sần sùi, lá có mùi thơm).")}</li>
                     <li>
                       <FaCheckCircle className="text-success me-2" />{" "}
-                      <strong>Công dụng:</strong> Thuốc chữa bệnh, làm cảnh, lấy
-                      gỗ...
-                    </li>
+                      <strong>{t("Công dụng:")}</strong> {t("Thuốc chữa bệnh, làm cảnh, lấy gỗ...")}</li>
                   </ul>
                 </Card.Body>
               </Card>
@@ -781,22 +690,11 @@ const LibraryFilterSidebar = ({
               <Card className="border-0 shadow-sm h-100">
                 <Card.Body>
                   <h6 className="fw-bold text-primary border-bottom pb-2">
-                    <FaFilter className="me-2" /> Cơ chế tối ưu (Smart Logic)
-                  </h6>
-                  <p className="small text-muted mt-3">
-                    Hệ thống áp dụng <strong>luồng lọc thông minh (AND)</strong>{" "}
-                    để trả về kết quả chính xác tuyệt đối:
-                  </p>
-                  <div className="bg-light p-2 rounded small text-dark border">
-                    Nếu bạn chọn <b>Họ Nhân sâm (Araliaceae)</b> trong Bộ lọc
-                    Phân loại, thì từ khóa bạn gõ vào ô tìm kiếm sẽ{" "}
-                    <u>chỉ quét các loài thuộc Họ này</u>, giúp loại bỏ hoàn
-                    toàn các kết quả rác (nhiễu) từ các Họ thực vật khác.
-                  </div>
-                  <p className="small text-danger mt-2 mb-0 fst-italic">
-                    * Lưu ý: Không nên gõ "Lá kép" vào ô Từ khóa. Hãy dùng tùy
-                    chọn "Kiểu lá" ở bộ lọc bên dưới để tra cứu chính xác.
-                  </p>
+                    <FaFilter className="me-2" /> {t("Cơ chế tối ưu (Smart Logic)")}</h6>
+                  <p className="small text-muted mt-3">{t("Hệ thống áp dụng")} <strong>{t("luồng lọc thông minh (AND)")}</strong>{" "}{t("để trả về kết quả chính xác tuyệt đối:")}</p>
+                  <div className="bg-light p-2 rounded small text-dark border">{t("Nếu bạn chọn")} <b>{t("Họ Nhân sâm (Araliaceae)")}</b> {t("trong Bộ lọc Phân loại, thì từ khóa bạn gõ vào ô tìm kiếm sẽ")}{" "}
+                    <u>{t("chỉ quét các loài thuộc Họ này")}</u>{t(", giúp loại bỏ hoàn toàn các kết quả rác (nhiễu) từ các Họ thực vật khác.")}</div>
+                  <p className="small text-danger mt-2 mb-0 fst-italic">{t("* Lưu ý: Không nên gõ \"Lá kép\" vào ô Từ khóa. Hãy dùng tùy chọn \"Kiểu lá\" ở bộ lọc bên dưới để tra cứu chính xác.")}</p>
                 </Card.Body>
               </Card>
             </Col>

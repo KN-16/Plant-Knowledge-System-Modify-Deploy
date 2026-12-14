@@ -1,3 +1,5 @@
+import { resolvePublicImage } from "../../common/imagePreview";
+import { useLocale } from "../../../i18n/useLocale";
 // export default SpeciesCompareModal;
 
 import PublicImage from "../../common/PublicImage";
@@ -24,6 +26,7 @@ const TaxonomyCompareModal = ({
   uiMapping,
   display_rank = "species",
 }) => {
+  const { t, commonName } = useLocale();
   const [expandedGroups, setExpandedGroups] = useState({
     general: true,
     leaf: false,
@@ -50,7 +53,7 @@ const TaxonomyCompareModal = ({
   const renderTaxonomyCell = (node) => {
     if (!node)
       return (
-        <span className="text-muted d-block text-center">Chưa xác định</span>
+        <span className="text-muted d-block text-center">{t("Chưa xác định")}</span>
       );
     return (
       <div
@@ -68,15 +71,13 @@ const TaxonomyCompareModal = ({
         {/* TÊN 2: Tên thường gọi - Truncate tự động hóa dấu ... */}
         <div
           className="fw-bold text-dark small my-0.5 text-truncate"
-          title={node.common_name || ""}
+          title={commonName(node) || ""}
         >
-          {node.common_name || (
+          {commonName(node) || (
             <span
               className="text-muted fw-normal fst-italic"
               style={{ fontSize: "0.8rem" }}
-            >
-              Chưa cập nhật tên thường gọi
-            </span>
+            >{t("Chưa cập nhật tên thường gọi")}</span>
           )}
         </div>
         {/* TÊN 3: Danh pháp gốc Canonical - Truncate tự động hóa dấu ... */}
@@ -137,18 +138,18 @@ const TaxonomyCompareModal = ({
     display_rank === "species" || display_rank === "variety";
   const label =
     display_rank === "phylum"
-      ? "Ngành"
+      ? t("Ngành")
       : display_rank === "class"
-        ? "Lớp"
+        ? t("Lớp")
         : display_rank === "order"
-          ? "Bộ"
+          ? t("Bộ")
           : display_rank === "family"
-            ? "Họ"
+            ? t("Họ")
             : display_rank === "genus"
-              ? "Chi"
+              ? t("Chi")
               : display_rank === "species"
-                ? "Loài/Phân loài"
-                : "Thứ/Dạng/Kiểu hình/Giống trồng";
+                ? t("Loài/Phân loài")
+                : t("Thứ/Dạng/Kiểu hình/Giống trồng");
   const primaryIdKey = `${display_rank}_id`;
   return (
     <Modal
@@ -161,22 +162,18 @@ const TaxonomyCompareModal = ({
     >
       <Modal.Header closeButton className="bg-success text-white border-0 py-3">
         <Modal.Title className="fw-bold d-flex align-items-center fs-5">
-          <FaSeedling className="me-2 text-warning" /> Đối Chiếu Hệ Thống Phân
-          Loại Thực Vật
-        </Modal.Title>
+          <FaSeedling className="me-2 text-warning" /> {t("Đối Chiếu Hệ Thống Phân Loại Thực Vật")}</Modal.Title>
       </Modal.Header>
 
       <Modal.Body
         tabIndex={0}
         role="region"
-        aria-label="Bảng so sánh thực vật"
+        aria-label={t("Bảng so sánh thực vật")}
         className="p-0 bg-light custom-scrollbar overflow-auto"
         style={{ maxHeight: "85vh" }}
       >
         {compareData.length === 0 ? (
-          <div className="text-center py-5 text-muted">
-            Không có dữ liệu để đối chiếu.
-          </div>
+          <div className="text-center py-5 text-muted">{t("Không có dữ liệu để đối chiếu.")}</div>
         ) : (
           <Table
             bordered
@@ -190,11 +187,8 @@ const TaxonomyCompareModal = ({
                   className="text-start align-bottom p-3 bg-light border-end-0"
                   style={{ minWidth: "220px", width: "20%" }}
                 >
-                  <h6 className="fw-bold text-success mb-0">
-                    Tiêu chí so sánh
-                  </h6>
-                  <div className="text-muted small fw-normal mt-1">
-                    Bậc phân loại:{" "}
+                  <h6 className="fw-bold text-success mb-0">{t("Tiêu chí so sánh")}</h6>
+                  <div className="text-muted small fw-normal mt-1">{t("Bậc phân loại:")}{" "}
                     <Badge bg="info" className="text-capitalize">
                       {label}
                     </Badge>
@@ -207,7 +201,7 @@ const TaxonomyCompareModal = ({
                       ? item.thumbnail
                       : `${backendUrl}${item.thumbnail}`
                     : item.PlantImages?.length > 0
-                      ? `${backendUrl}${item.PlantImages[0].url}`
+                      ? resolvePublicImage(item.PlantImages[0].url, backendUrl)
                       : "/default-plant.png";
 
                   return (
@@ -224,7 +218,7 @@ const TaxonomyCompareModal = ({
                         className="position-absolute top-0 end-0 rounded-circle p-0 d-flex align-items-center justify-content-center shadow-sm m-2 transition-all"
                         style={{ width: "26px", height: "26px", zIndex: 10 }}
                         onClick={() => onRemoveItem(item)}
-                        title="Xóa khỏi so sánh"
+                        title={t("Xóa khỏi so sánh")}
                       >
                         <FaTimes size={12} />
                       </Button>
@@ -264,9 +258,7 @@ const TaxonomyCompareModal = ({
                 >
                   <div className="d-flex justify-content-between align-items-center">
                     <span>
-                      <FaDna className="me-2" /> Thông tin chung & Hệ thống phân
-                      loại
-                    </span>
+                      <FaDna className="me-2" /> {t("Thông tin chung & Hệ thống phân loại")}</span>
                     {expandedGroups.general ? (
                       <FaChevronUp className="text-muted" />
                     ) : (
@@ -287,9 +279,7 @@ const TaxonomyCompareModal = ({
                     "variety",
                   ].includes(display_rank) && (
                     <tr>
-                      <td className="text-start fw-bold bg-light text-muted">
-                        Ngành (Phylum)
-                      </td>
+                      <td className="text-start fw-bold bg-light text-muted">{t("Ngành (Phylum)")}</td>
                       {compareData.map((item) => {
                         const chain = getTaxonomyChain(item, display_rank);
                         return (
@@ -304,9 +294,7 @@ const TaxonomyCompareModal = ({
                     display_rank,
                   ) && (
                     <tr>
-                      <td className="text-start fw-bold bg-light text-muted">
-                        Lớp (Class)
-                      </td>
+                      <td className="text-start fw-bold bg-light text-muted">{t("Lớp (Class)")}</td>
                       {compareData.map((item) => {
                         const chain = getTaxonomyChain(item, display_rank);
                         return (
@@ -321,9 +309,7 @@ const TaxonomyCompareModal = ({
                     display_rank,
                   ) && (
                     <tr>
-                      <td className="text-start fw-bold bg-light text-muted">
-                        Bộ (Order)
-                      </td>
+                      <td className="text-start fw-bold bg-light text-muted">{t("Bộ (Order)")}</td>
                       {compareData.map((item) => {
                         const chain = getTaxonomyChain(item, display_rank);
                         return (
@@ -336,9 +322,7 @@ const TaxonomyCompareModal = ({
                   )}
                   {["genus", "species", "variety"].includes(display_rank) && (
                     <tr>
-                      <td className="text-start fw-bold bg-light text-muted">
-                        Họ (Family)
-                      </td>
+                      <td className="text-start fw-bold bg-light text-muted">{t("Họ (Family)")}</td>
                       {compareData.map((item) => {
                         const chain = getTaxonomyChain(item, display_rank);
                         return (
@@ -366,9 +350,7 @@ const TaxonomyCompareModal = ({
                   )}
                   {display_rank === "variety" && (
                     <tr>
-                      <td className="text-start fw-bold bg-light text-muted">
-                        Loài (Species)
-                      </td>
+                      <td className="text-start fw-bold bg-light text-muted">{t("Loài (Species)")}</td>
                       {compareData.map((item) => {
                         const chain = getTaxonomyChain(item, display_rank);
                         return (
@@ -392,9 +374,7 @@ const TaxonomyCompareModal = ({
                                     </tr> */}
 
                   <tr>
-                    <td className="text-start fw-bold bg-light text-muted">
-                      Đặc điểm mô tả chung
-                    </td>
+                    <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm mô tả chung")}</td>
                     {compareData.map((item) => (
                       <td
                         key={`desc-${item[primaryIdKey]}`}
@@ -407,9 +387,7 @@ const TaxonomyCompareModal = ({
 
                   {isSpeciesRank && (
                     <tr>
-                      <td className="text-start fw-bold bg-light text-muted">
-                        Công dụng & Dược tính
-                      </td>
+                      <td className="text-start fw-bold bg-light text-muted">{t("Công dụng & Dược tính")}</td>
                       {compareData.map((item) => (
                         <td
                           key={`uses-${item[primaryIdKey]}`}
@@ -437,8 +415,7 @@ const TaxonomyCompareModal = ({
                     >
                       <div className="d-flex justify-content-between align-items-center">
                         <span>
-                          <FaLeaf className="me-2" /> Đặc điểm Hình thái Lá
-                        </span>
+                          <FaLeaf className="me-2" /> {t("Đặc điểm Hình thái Lá")}</span>
                         {expandedGroups.leaf ? (
                           <FaChevronUp className="text-muted" />
                         ) : (
@@ -450,9 +427,7 @@ const TaxonomyCompareModal = ({
                   {expandedGroups.leaf && (
                     <>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Kiểu lá
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Kiểu lá")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`lf-type-${item.species_id || item.variety_id}`}
@@ -474,9 +449,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Hình dáng lá
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Hình dáng lá")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`lf-sh-${item.species_id || item.variety_id}`}
@@ -498,9 +471,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Cách sắp xếp mép lá
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Cách sắp xếp mép lá")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`lf-mg-${item.species_id || item.variety_id}`}
@@ -522,9 +493,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Kích thước Dài (Min - Max)
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Kích thước Dài (Min - Max)")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`lf-len-${item.species_id || item.variety_id}`}
@@ -542,9 +511,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Kích thước Rộng (Min - Max)
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Kích thước Rộng (Min - Max)")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`lf-wid-${item.species_id || item.variety_id}`}
@@ -562,9 +529,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Mô tả chi tiết lá
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Mô tả chi tiết lá")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`lf-desc-${item.species_id || item.variety_id}`}
@@ -592,8 +557,7 @@ const TaxonomyCompareModal = ({
                     >
                       <div className="d-flex justify-content-between align-items-center">
                         <span>
-                          <FaTree className="me-2" /> Đặc điểm Hình thái Thân
-                        </span>
+                          <FaTree className="me-2" /> {t("Đặc điểm Hình thái Thân")}</span>
                         {expandedGroups.stem ? (
                           <FaChevronUp className="text-muted" />
                         ) : (
@@ -605,9 +569,7 @@ const TaxonomyCompareModal = ({
                   {expandedGroups.stem && (
                     <>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Kiểu thân
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Kiểu thân")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`st-tp-${item.species_id || item.variety_id}`}
@@ -629,9 +591,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Bề mặt vỏ
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Bề mặt vỏ")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`st-sf-${item.species_id || item.variety_id}`}
@@ -653,9 +613,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Màu sắc đặc trưng
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Màu sắc đặc trưng")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`st-col-${item.species_id || item.variety_id}`}
@@ -669,9 +627,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Chiều cao (Min - Max)
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Chiều cao (Min - Max)")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`st-hgt-${item.species_id || item.variety_id}`}
@@ -702,8 +658,7 @@ const TaxonomyCompareModal = ({
                     >
                       <div className="d-flex justify-content-between align-items-center">
                         <span>
-                          <FaPalette className="me-2" /> Đặc điểm Hình thái Hoa
-                        </span>
+                          <FaPalette className="me-2" /> {t("Đặc điểm Hình thái Hoa")}</span>
                         {expandedGroups.flower ? (
                           <FaChevronUp className="text-muted" />
                         ) : (
@@ -715,9 +670,7 @@ const TaxonomyCompareModal = ({
                   {expandedGroups.flower && (
                     <>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Kiểu cụm hoa (Inflorescence)
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Kiểu cụm hoa (Inflorescence)")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`fl-inf-${item.species_id || item.variety_id}`}
@@ -739,9 +692,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Màu sắc hoa
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Màu sắc hoa")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`fl-col-${item.species_id || item.variety_id}`}
@@ -755,9 +706,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Số lượng cánh hoa
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Số lượng cánh hoa")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`fl-pt-${item.species_id || item.variety_id}`}
@@ -771,9 +720,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Mùa nở hoa
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Mùa nở hoa")}</td>
                         {compareData.map((item) => (
                           <td key={`fl-sea-${item.species_id}`}>
                             {renderData(
@@ -801,9 +748,7 @@ const TaxonomyCompareModal = ({
                     >
                       <div className="d-flex justify-content-between align-items-center">
                         <span>
-                          <FaBook className="me-2" /> Dữ liệu từ Sách Thầy Phạm
-                          Hoàng Hộ
-                        </span>
+                          <FaBook className="me-2" /> {t("Dữ liệu từ Sách Thầy Phạm Hoàng Hộ")}</span>
                         {expandedGroups.ho_special ? (
                           <FaChevronUp className="text-muted" />
                         ) : (
@@ -815,9 +760,7 @@ const TaxonomyCompareModal = ({
                   {expandedGroups.ho_special && (
                     <>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Dạng sống & Hình thái thân, rễ
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Dạng sống & Hình thái thân, rễ")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`ho-hb-${item.species_id}`}
@@ -828,9 +771,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Đặc điểm hình thái Lá
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm hình thái Lá")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`ho-lf-${item.species_id}`}
@@ -841,9 +782,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Đặc điểm sinh sản (Bào tử/Hoa/Quả)
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm sinh sản (Bào tử/Hoa/Quả)")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`ho-rp-${item.species_id}`}
@@ -854,9 +793,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Mùa hoa quả / Chu kỳ sinh trưởng
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Mùa hoa quả / Chu kỳ sinh trưởng")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`ho-ph-${item.species_id}`}
@@ -867,9 +804,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Môi trường sống & Sinh thái học
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Môi trường sống & Sinh thái học")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`ho-eco-${item.species_id}`}
@@ -880,9 +815,7 @@ const TaxonomyCompareModal = ({
                         ))}
                       </tr>
                       <tr>
-                        <td className="text-start fw-bold bg-light text-muted">
-                          Công dụng trị liệu & Dược tính
-                        </td>
+                        <td className="text-start fw-bold bg-light text-muted">{t("Công dụng trị liệu & Dược tính")}</td>
                         {compareData.map((item) => (
                           <td
                             key={`ho-loc-${item.species_id}`}

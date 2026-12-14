@@ -1,6 +1,10 @@
+import { resolvePublicImage } from "../../components/common/imagePreview";
+import { useLocale } from "../../i18n/useLocale";
+import usePublicDetail from "../../hooks/usePublicDetail";
+import useBotanicalTerms from "../../i18n/useBotanicalTerms";
 import PublicLoading from "../../components/common/PublicLoading";
 import PublicImage from "../../components/common/PublicImage";
-import React, { useState, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   Container,
   Row,
@@ -21,8 +25,6 @@ import {
   FaArrowLeft,
   FaInfoCircle,
   FaEye,
-  FaCheckCircle,
-  FaTimesCircle,
   FaChevronDown,
   FaChevronUp,
   FaMapMarkerAlt,
@@ -32,14 +34,16 @@ import publicService from "../../services/publicService";
 import { Helmet } from "react-helmet-async";
 
 const VarietyDetailPage = () => {
+  const { t, commonName, language } = useLocale();
   const { id } = useParams();
   const navigate = useNavigate();
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
-  const [variety, setVariety] = useState(null);
-  const [uiMapping, setUiMapping] = useState({});
-  const [loading, setLoading] = useState(true);
+  const loadRecord = useCallback((signal) => publicService.getVarietyDetail(id, signal).then(({ data }) => data), [id]);
+  const trackView = useCallback(() => publicService.incrementView(id), [id]);
+  const { data: variety, terms, loading, error, retry } = usePublicDetail(id, loadRecord, trackView);
+  const uiMapping = useBotanicalTerms(terms);
 
   // Modal States
   const [showTaxonomyModal, setShowTaxonomyModal] = useState(false);
@@ -57,47 +61,19 @@ const VarietyDetailPage = () => {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
-  useEffect(() => {
-    const fetchDetailData = async () => {
-      try {
-        const [detailRes, mappingRes] = await Promise.all([
-          publicService.getVarietyDetail(id),
-          publicService.getUIEnumMapping(),
-        ]);
-
-        setVariety(detailRes.data);
-        setUiMapping(mappingRes);
-        handleViewCountLogic(id);
-      } catch (error) {
-        console.error("Lỗi:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDetailData();
-  }, [id]);
-
-  const handleViewCountLogic = async (varietyId) => {
-    let viewedList = sessionStorage.getItem("viewed_varieties");
-    viewedList = viewedList ? JSON.parse(viewedList) : [];
-
-    if (!viewedList.includes(varietyId)) {
-      try {
-        await publicService.incrementView(varietyId);
-        viewedList.push(varietyId);
-        sessionStorage.setItem("viewed_varieties", JSON.stringify(viewedList));
-      } catch (error) {
-        console.error("Lỗi tăng view", error);
-      }
-    }
-  };
-
   if (loading)
-    return <PublicLoading label="Đang tải chi tiết…" className="public-loading-page" data-guest-route-loading />;
+    return <PublicLoading label={t("Đang tải chi tiết…")} className="public-loading-page" data-guest-route-loading />;
+  if (error === "unavailable")
+    return (
+      <div className="text-center py-5" role="alert">
+        <p>{t("Tải chi tiết thất bại.")}</p>
+        <Button variant="outline-success" onClick={retry}>{t("Thử lại")}</Button>
+      </div>
+    );
   if (!variety)
     return (
       <div className="text-center py-5">
-        <h4>Không tìm thấy dữ liệu mẫu vật này.</h4>
+        <h4>{t("Không tìm thấy dữ liệu mẫu vật này.")}</h4>
       </div>
     );
 
@@ -111,29 +87,13 @@ const VarietyDetailPage = () => {
 
   const coverImage =
     allImages.find((img) => img.is_background)?.url || allImages[0]?.url;
-  const coverUrl = coverImage
-    ? `${backendUrl}${coverImage}`
-    : "/default-plant.png";
+  const coverUrl = resolvePublicImage(coverImage, backendUrl);
 
   // Helpers Render Data
-  const renderBoolean = (value) => {
-    return value ? (
-      <span className="text-success">
-        <FaCheckCircle className="me-1" /> Có
-      </span>
-    ) : (
-      <span className="text-muted">
-        <FaTimesCircle className="me-1" /> Không
-      </span>
-    );
-  };
-
   const renderField = (value, suffix = "") => {
     if (value === null || value === undefined || value === "") {
       return (
-        <span className="text-muted fst-italic fw-normal opacity-75">
-          Chưa ghi nhận
-        </span>
+        <span className="text-muted fst-italic fw-normal opacity-75">{t("Chưa ghi nhận")}</span>
       );
     }
     return (
@@ -146,9 +106,7 @@ const VarietyDetailPage = () => {
   const renderRange = (min, max, unit = "") => {
     if (!min && !max) {
       return (
-        <span className="text-muted fst-italic fw-normal opacity-75">
-          Chưa ghi nhận
-        </span>
+        <span className="text-muted fst-italic fw-normal opacity-75">{t("Chưa ghi nhận")}</span>
       );
     }
     // Thêm class text-nowrap để các số và đơn vị (vd: 3 - 4 cm) KHÔNG BAO GIỜ bị rớt dòng tách rời nhau
@@ -169,15 +127,14 @@ const VarietyDetailPage = () => {
             className="text-decoration-none text-muted p-0 d-flex align-items-center hover-text-success"
             onClick={() => navigate(-1)}
           >
-            <FaArrowLeft className="me-2" /> Trở về danh sách
-          </Button>
+            <FaArrowLeft className="me-2" /> {t("Trở về danh sách")}</Button>
         </Container>
       </div>
       <Helmet>
-        <title>PlantDB | Chi tiết thực vật</title>
+        <title>{t("PlantDB | Chi tiết thực vật")}</title>
         <meta
           name="description"
-          content={`Thông tin chi tiết về mẫu vật ${variety.common_name}`}
+          content={t("Thông tin chi tiết về mẫu vật {0}", [commonName(variety) || variety.scientific_name])}
         />
       </Helmet>
       <Container>
@@ -205,8 +162,7 @@ const VarietyDetailPage = () => {
                   className="position-absolute bottom-0 end-0 m-3 bg-opacity-75 px-3 py-2 d-flex align-items-center"
                 >
                   <FaEye className="me-2 text-warning" />{" "}
-                  {variety.view_count || 0} Lượt xem
-                </Badge>
+                  {variety.view_count || 0} {t("Lượt xem")}</Badge>
               </Col>
 
               <Col
@@ -234,58 +190,16 @@ const VarietyDetailPage = () => {
                 </div>
 
                 <h1 className="fw-bolder text-dark mb-1 lh-base">
-                  {variety.common_name ||
-                    variety.variety_name ||
-                    "Đang cập nhật"}
+                  {commonName(variety) ||
+                    variety.scientific_name ||
+                    t("Đang cập nhật")}
                 </h1>
-                <h4 className="fst-italic fw-normal text-muted mb-4">
-                  {variety.Species?.scientific_name}{" "}
-                  {variety.variety_name && (
-                    <span className="text-primary">
-                      {variety.variety_name?.startsWith("var.")
-                        ? `${variety.variety_name}`
-                        : `var. ${variety.variety_name}`}
-                    </span>
-                  )}
-                </h4>
-
-                <Row className="g-3 border-top pt-3">
-                  <Col sm={6}>
-                    <div className="text-muted small mb-1">
-                      Dạng sống (Life Form):
-                    </div>
-                    <div>
-                      {renderField(
-                        variety.life_form
-                          ? uiMapping.LIFE_FORM?.[variety.life_form] ||
-                              variety.life_form
-                          : null,
-                      )}
-                    </div>
-                  </Col>
-                  <Col sm={6}>
-                    <div className="text-muted small mb-1">
-                      Cơ quan/Tác giả công bố (Authority):
-                    </div>
-                    <div>{renderField(variety.authority)}</div>
-                  </Col>
-                  <Col sm={6}>
-                    <div className="text-muted small mb-1">
-                      Khả năng ra hoa:
-                    </div>
-                    <div className="fw-medium text-dark">
-                      {renderBoolean(variety.is_flowering)}
-                    </div>
-                  </Col>
-                  <Col sm={6}>
-                    <div className="text-muted small mb-1">
-                      Khả năng đậu quả:
-                    </div>
-                    <div className="fw-medium text-dark">
-                      {renderBoolean(variety.is_fruiting)}
-                    </div>
-                  </Col>
-                </Row>
+                {commonName(variety) && (
+                  <p className="fst-italic text-muted mb-4">{variety.scientific_name}</p>
+                )}
+                {variety.authority && (
+                  <p className="text-muted mb-0">{t("Tác giả công bố:")} {variety.authority}</p>
+                )}
               </Col>
             </Row>
           </Card.Body>
@@ -297,26 +211,18 @@ const VarietyDetailPage = () => {
             {/* Đặc điểm nhận dạng & Mô tả */}
             <Card className="border-0 shadow-sm rounded-4 mb-4">
               <Card.Body className="p-4 p-md-5">
-                <h5 className="fw-bold text-success border-bottom border-success border-opacity-25 pb-3 mb-4">
-                  Đặc Điểm Nhận Dạng
-                </h5>
+                <h5 className="fw-bold text-success border-bottom border-success border-opacity-25 pb-3 mb-4">{t("Mô Tả Sinh Học Chi Tiết")}</h5>
                 <p className="lh-lg text-dark text-justify">
-                  {variety.distinctive_feature || (
-                    <span className="fst-italic text-muted">
-                      Chưa cập nhật thông tin nhận dạng.
-                    </span>
+                  {variety.description || (
+                    <span className="fst-italic text-muted">{t("Chưa cập nhật thông tin nhận dạng.")}</span>
                   )}
                 </p>
 
-                {variety.description && (
-                  <>
-                    <h5 className="fw-bold text-success border-bottom border-success border-opacity-25 pb-3 mb-4 mt-5">
-                      Mô Tả Sinh Học Chi Tiết
-                    </h5>
-                    <p className="lh-lg text-muted text-justify">
-                      {variety.description}
-                    </p>
-                  </>
+                {variety.uses && (
+                  <div className="border-top pt-3">
+                    <h6>{t("Công dụng chính:")}</h6>
+                    <p className="mb-0">{variety.uses}</p>
+                  </div>
                 )}
               </Card.Body>
             </Card>
@@ -328,8 +234,7 @@ const VarietyDetailPage = () => {
                 onClick={() => toggleSection("leaf")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                  <FaLeaf className="me-3" /> Cấu Tạo Hình Thái Lá
-                </h5>
+                  <FaLeaf className="me-3" /> {t("Cấu Tạo Hình Thái Lá")}</h5>
                 {expandedSections.leaf ? (
                   <FaChevronUp className="text-muted" />
                 ) : (
@@ -339,18 +244,14 @@ const VarietyDetailPage = () => {
               <div className={expandedSections.leaf ? "d-block" : "d-none"}>
                 <Card.Body className="p-4 p-md-5 pt-0 border-top">
                   {!variety.MorphologyLeaf ? (
-                    <div className="text-muted fst-italic py-3">
-                      Chưa có dữ liệu chi tiết hình thái Lá.
-                    </div>
+                    <div className="text-muted fst-italic py-3">{t("Chưa có dữ liệu chi tiết hình thái Lá.")}</div>
                   ) : (
                     <>
                       <Row className="g-3 mb-4">
                         {/* Hàng 1: Các thuộc tính ngắn (Kiểu, dáng, mọc, mép) */}
                         <Col xs={6} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Kiểu lá
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Kiểu lá")}</small>
                             {renderField(
                               uiMapping.LEAF_TYPE?.[
                                 variety.MorphologyLeaf.leaf_type
@@ -360,9 +261,7 @@ const VarietyDetailPage = () => {
                         </Col>
                         <Col xs={6} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Hình dáng
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Hình dáng")}</small>
                             {renderField(
                               uiMapping.LEAF_SHAPE?.[
                                 variety.MorphologyLeaf.shape
@@ -372,9 +271,7 @@ const VarietyDetailPage = () => {
                         </Col>
                         <Col xs={6} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Cách mọc
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Cách mọc")}</small>
                             {renderField(
                               uiMapping.LEAF_ARRANGEMENT?.[
                                 variety.MorphologyLeaf.arrangement
@@ -384,9 +281,7 @@ const VarietyDetailPage = () => {
                         </Col>
                         <Col xs={6} md>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Mép lá
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mép lá")}</small>
                             {renderField(
                               uiMapping.LEAF_MARGIN?.[
                                 variety.MorphologyLeaf.margin
@@ -403,9 +298,7 @@ const VarietyDetailPage = () => {
                                                 */}
                         <Col xs={12} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Dài lá (Khoảng)
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Dài lá (Khoảng)")}</small>
                             {renderRange(
                               variety.MorphologyLeaf.length_min,
                               variety.MorphologyLeaf.length_max,
@@ -416,9 +309,7 @@ const VarietyDetailPage = () => {
 
                         <Col xs={12} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Rộng lá (Khoảng)
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Rộng lá (Khoảng)")}</small>
                             {renderRange(
                               variety.MorphologyLeaf.width_min,
                               variety.MorphologyLeaf.width_max,
@@ -430,9 +321,7 @@ const VarietyDetailPage = () => {
                         {/* Cột cuối cùng chỉ dùng md (không số, không auto) để nó tự giãn ra lấp đầy hàng */}
                         <Col xs={12} md>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Cuống lá (Khoảng)
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Cuống lá (Khoảng)")}</small>
                             <div className="text-nowrap">
                               {renderField(
                                 variety.MorphologyLeaf.petiole_length,
@@ -444,9 +333,7 @@ const VarietyDetailPage = () => {
 
                         <Col xs={12}>
                           <div className="p-3 bg-light rounded">
-                            <small className="text-muted d-block mb-1">
-                              Mô tả chi tiết
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mô tả chi tiết")}</small>
                             {renderField(variety.MorphologyLeaf.description)}
                           </div>
                         </Col>
@@ -470,8 +357,7 @@ const VarietyDetailPage = () => {
                 onClick={() => toggleSection("stem")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                  <FaTree className="me-3" /> Cấu Tạo Hình Thái Thân
-                </h5>
+                  <FaTree className="me-3" /> {t("Cấu Tạo Hình Thái Thân")}</h5>
                 {expandedSections.stem ? (
                   <FaChevronUp className="text-muted" />
                 ) : (
@@ -481,17 +367,13 @@ const VarietyDetailPage = () => {
               <div className={expandedSections.stem ? "d-block" : "d-none"}>
                 <Card.Body className="p-4 p-md-5 pt-0 border-top">
                   {!variety.MorphologyStem ? (
-                    <div className="text-muted fst-italic py-3">
-                      Chưa có dữ liệu chi tiết hình thái Thân.
-                    </div>
+                    <div className="text-muted fst-italic py-3">{t("Chưa có dữ liệu chi tiết hình thái Thân.")}</div>
                   ) : (
                     <>
                       <Row className="g-3 mb-4">
                         <Col sm={6} md={4}>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Kiểu thân
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Kiểu thân")}</small>
                             {renderField(
                               variety.MorphologyStem.stem_type
                                 ? uiMapping.STEM_TYPE?.[
@@ -503,17 +385,13 @@ const VarietyDetailPage = () => {
                         </Col>
                         <Col sm={6} md={4}>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Màu sắc
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Màu sắc")}</small>
                             {renderField(variety.MorphologyStem.color)}
                           </div>
                         </Col>
                         <Col sm={12} md={4}>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Bề mặt thân
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Bề mặt thân")}</small>
                             {renderField(
                               variety.MorphologyStem.surface
                                 ? uiMapping.STEM_SURFACE?.[
@@ -526,9 +404,7 @@ const VarietyDetailPage = () => {
 
                         <Col sm={12} md={12}>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Chiều cao cây (Khoảng)
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Chiều cao cây (Khoảng)")}</small>
                             {renderRange(
                               variety.MorphologyStem.height_min,
                               variety.MorphologyStem.height_max,
@@ -539,9 +415,7 @@ const VarietyDetailPage = () => {
 
                         <Col xs={12}>
                           <div className="p-3 bg-light rounded">
-                            <small className="text-muted d-block mb-1">
-                              Mô tả chi tiết
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mô tả chi tiết")}</small>
                             {renderField(variety.MorphologyStem.description)}
                           </div>
                         </Col>
@@ -565,8 +439,7 @@ const VarietyDetailPage = () => {
                 onClick={() => toggleSection("flower")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                  <FaPalette className="me-3" /> Cấu Tạo Hình Thái Hoa
-                </h5>
+                  <FaPalette className="me-3" /> {t("Cấu Tạo Hình Thái Hoa")}</h5>
                 {expandedSections.flower ? (
                   <FaChevronUp className="text-muted" />
                 ) : (
@@ -576,17 +449,13 @@ const VarietyDetailPage = () => {
               <div className={expandedSections.flower ? "d-block" : "d-none"}>
                 <Card.Body className="p-4 p-md-5 pt-0 border-top">
                   {!variety.MorphologyFlower ? (
-                    <div className="text-muted fst-italic py-3">
-                      Chưa có dữ liệu chi tiết hình thái Hoa.
-                    </div>
+                    <div className="text-muted fst-italic py-3">{t("Chưa có dữ liệu chi tiết hình thái Hoa.")}</div>
                   ) : (
                     <>
                       <Row className="g-3 mb-4">
                         <Col sm={6} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Cụm hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Cụm hoa")}</small>
                             {renderField(
                               variety.MorphologyFlower.inflorescence
                                 ? uiMapping.INFLORESCENCE?.[
@@ -598,17 +467,13 @@ const VarietyDetailPage = () => {
                         </Col>
                         <Col sm={6} md="auto">
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Màu hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Màu hoa")}</small>
                             {renderField(variety.MorphologyFlower.color)}
                           </div>
                         </Col>
                         <Col sm={6} md>
                           <div className="p-3 bg-light rounded h-100">
-                            <small className="text-muted d-block mb-1">
-                              Số cánh hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Số cánh hoa")}</small>
                             {renderField(variety.MorphologyFlower.petal_count)}
                           </div>
                         </Col>
@@ -617,9 +482,7 @@ const VarietyDetailPage = () => {
                       <Row className="g-3 mb-4">
                         <Col sm={6} md>
                           <div className="p-3 bg-light rounded">
-                            <small className="text-muted d-block mb-1">
-                              Mùa nở
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mùa nở")}</small>
                             {renderField(
                               variety.MorphologyFlower.blooming_season,
                             )}
@@ -628,9 +491,7 @@ const VarietyDetailPage = () => {
 
                         <Col xs={12}>
                           <div className="p-3 bg-light rounded">
-                            <small className="text-muted d-block mb-1">
-                              Mô tả chi tiết
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mô tả chi tiết")}</small>
                             {renderField(variety.MorphologyFlower.description)}
                           </div>
                         </Col>
@@ -654,13 +515,12 @@ const VarietyDetailPage = () => {
             <Card className="border-0 shadow-sm rounded-4 mb-4 bg-success bg-opacity-10 border border-success border-opacity-25">
               <Card.Body className="p-4">
                 <h6 className="fw-bold text-success border-bottom border-success border-opacity-25 pb-3 mb-3">
-                  <FaDna className="me-2" /> Hệ Thống Phân Loại
-                </h6>
+                  <FaDna className="me-2" /> {t("Hệ Thống Phân Loại")}</h6>
                 <div className="mb-2">
-                  <span className="text-muted small">Họ (Family): </span>
+                  <span className="text-muted small">{t("Họ (Family):")} </span>
                   <br />
                   <b className="text-dark fs-6">
-                    {variety.Species?.Genus?.Family?.vietnamese_name || "-"}
+                    {commonName(variety.Species?.Genus?.Family) || "-"}
                   </b>{" "}
                   <br />
                   <i className="text-muted small">
@@ -672,7 +532,7 @@ const VarietyDetailPage = () => {
                   <span className="text-muted small">Chi (Genus): </span>
                   <br />
                   <b className="text-dark fs-6">
-                    {variety.Species?.Genus?.vietnamese_name || "-"}
+                    {commonName(variety.Species?.Genus) || "-"}
                   </b>{" "}
                   <br />
                   <i className="text-muted small">
@@ -681,10 +541,10 @@ const VarietyDetailPage = () => {
                 </div>
                 <hr className="border-success border-opacity-25 my-2" />
                 <div className="mb-3">
-                  <span className="text-muted small">Loài (Species): </span>
+                  <span className="text-muted small">{t("Loài (Species):")} </span>
                   <br />
                   <b className="text-dark fs-6">
-                    {variety.Species?.vietnamese_name || "-"}
+                    {commonName(variety.Species) || "-"}
                   </b>{" "}
                   <br />
                   <i className="text-muted small">
@@ -698,8 +558,7 @@ const VarietyDetailPage = () => {
                   className="w-100 rounded-pill fw-bold mt-2 shadow-sm bg-white"
                   onClick={() => setShowTaxonomyModal(true)}
                 >
-                  <FaInfoCircle className="me-2" /> Xem Hồ sơ Khoa học
-                </Button>
+                  <FaInfoCircle className="me-2" /> {t("Xem Hồ sơ Khoa học")}</Button>
               </Card.Body>
             </Card>
 
@@ -708,8 +567,7 @@ const VarietyDetailPage = () => {
               <Card.Body className="p-4">
                 <h6 className="fw-bold text-success border-bottom border-success border-opacity-25 pb-3 mb-3 d-flex justify-content-between align-items-center">
                   <span>
-                    <FaGlobeAsia className="me-2" /> Khu Vực Phân Bố
-                  </span>
+                    <FaGlobeAsia className="me-2" /> {t("Khu Vực Phân Bố")}</span>
                   <Badge
                     bg="secondary"
                     className="bg-opacity-50 text-dark fw-normal"
@@ -737,13 +595,13 @@ const VarietyDetailPage = () => {
                               </div>
                               <Badge
                                 bg={
-                                  uiMapping["DISTRIBUTION_STATUS"][dist.status]
+                                  uiMapping.DISTRIBUTION_STATUS?.[dist.status]
                                     .bg || "secondary"
                                 }
                                 className="bg-opacity-75 ms-2"
                               >
                                 {
-                                  uiMapping["DISTRIBUTION_STATUS"][dist.status]
+                                  uiMapping.DISTRIBUTION_STATUS?.[dist.status]
                                     .label
                                 }
                               </Badge>
@@ -768,14 +626,10 @@ const VarietyDetailPage = () => {
                       size="sm"
                       className="w-100 mt-2 fw-medium border text-muted hover-text-success"
                       onClick={() => setShowDistModal(true)}
-                    >
-                      Xem chi tiết danh sách
-                    </Button>
+                    >{t("Xem chi tiết danh sách")}</Button>
                   </>
                 ) : (
-                  <span className="text-muted small fst-italic">
-                    Chưa ghi nhận dữ liệu phân bố địa lý.
-                  </span>
+                  <span className="text-muted small fst-italic">{t("Chưa ghi nhận dữ liệu phân bố địa lý.")}</span>
                 )}
               </Card.Body>
             </Card>
@@ -792,17 +646,14 @@ const VarietyDetailPage = () => {
       >
         <Modal.Header closeButton className="bg-success text-white border-0">
           <Modal.Title className="fw-bold">
-            <FaDna className="me-2" /> Hồ Sơ Khoa Học (Taxonomy)
-          </Modal.Title>
+            <FaDna className="me-2" /> {t("Hồ Sơ Khoa Học (Taxonomy)")}</Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-0">
           <Table striped bordered hover className="mb-0 align-middle">
             <tbody>
               {/* HỌ THỰC VẬT (FAMILY) */}
               <tr>
-                <th className="w-25 bg-light p-3">
-                  Họ Thực vật
-                  <br />
+                <th className="w-25 bg-light p-3">{t("Họ Thực vật")}<br />
                   <small className="text-muted fw-normal">(Family)</small>
                 </th>
                 <td className="p-3">
@@ -816,9 +667,8 @@ const VarietyDetailPage = () => {
                   )}
                   <br />
 
-                  {variety.Species?.Genus?.Family?.vietnamese_name && (
-                    <span className="text-dark fw-medium d-block mt-1">
-                      Tên VN: {variety.Species.Genus.Family.vietnamese_name}
+                  {commonName(variety.Species?.Genus?.Family) && (
+                    <span className="text-dark fw-medium d-block mt-1">{t("Tên VN:")} {commonName(variety.Species.Genus.Family)}
                     </span>
                   )}
 
@@ -828,9 +678,7 @@ const VarietyDetailPage = () => {
                         {variety.Species.Genus.Family.description}
                       </span>
                     ) : (
-                      <span className="text-muted small fst-italic opacity-75">
-                        Chưa có mô tả chi tiết về Họ này.
-                      </span>
+                      <span className="text-muted small fst-italic opacity-75">{t("Chưa có mô tả chi tiết về Họ này.")}</span>
                     )}
                   </div>
                 </td>
@@ -838,9 +686,7 @@ const VarietyDetailPage = () => {
 
               {/* CHI THỰC VẬT (GENUS) */}
               <tr>
-                <th className="bg-light p-3">
-                  Chi Thực vật
-                  <br />
+                <th className="bg-light p-3">{t("Chi Thực vật")}<br />
                   <small className="text-muted fw-normal">(Genus)</small>
                 </th>
                 <td className="p-3">
@@ -854,9 +700,8 @@ const VarietyDetailPage = () => {
                   )}
                   <br />
 
-                  {variety.Species?.Genus?.vietnamese_name && (
-                    <span className="text-dark fw-medium d-block mt-1">
-                      Tên VN: {variety.Species.Genus.vietnamese_name}
+                  {commonName(variety.Species?.Genus) && (
+                    <span className="text-dark fw-medium d-block mt-1">{t("Tên VN:")} {commonName(variety.Species.Genus)}
                     </span>
                   )}
 
@@ -866,9 +711,7 @@ const VarietyDetailPage = () => {
                         {variety.Species.Genus.description}
                       </span>
                     ) : (
-                      <span className="text-muted small fst-italic opacity-75">
-                        Chưa có mô tả chi tiết về Chi này.
-                      </span>
+                      <span className="text-muted small fst-italic opacity-75">{t("Chưa có mô tả chi tiết về Chi này.")}</span>
                     )}
                   </div>
                 </td>
@@ -876,9 +719,7 @@ const VarietyDetailPage = () => {
 
               {/* LOÀI (SPECIES) */}
               <tr>
-                <th className="bg-light p-3">
-                  Loài
-                  <br />
+                <th className="bg-light p-3">{t("Loài")}<br />
                   <small className="text-muted fw-normal">(Species)</small>
                 </th>
                 <td className="p-3">
@@ -892,9 +733,8 @@ const VarietyDetailPage = () => {
                   )}
                   <br />
 
-                  {variety.Species?.vietnamese_name && (
-                    <span className="text-dark fw-medium d-block mt-1 mb-2">
-                      Tên VN: {variety.Species.vietnamese_name}
+                  {commonName(variety.Species) && (
+                    <span className="text-dark fw-medium d-block mt-1 mb-2">{t("Tên VN:")} {commonName(variety.Species)}
                     </span>
                   )}
 
@@ -904,9 +744,7 @@ const VarietyDetailPage = () => {
                       <span
                         className="badge bg-secondary bg-opacity-50 text-dark me-2"
                         style={{ height: "fit-content" }}
-                      >
-                        Đồng nghĩa
-                      </span>
+                      >{t("Đồng nghĩa")}</span>
                       <i className="small text-muted">
                         {variety.Species.synonyms}
                       </i>
@@ -914,14 +752,12 @@ const VarietyDetailPage = () => {
                   )}
 
                   {/* Chỉ hiện Tên gọi khác nếu có dữ liệu */}
-                  {variety.Species?.other_names && (
+                  {language === "vi" && variety.Species?.other_names && (
                     <div className="mt-2 d-flex">
                       <span
                         className="badge bg-secondary bg-opacity-50 text-dark me-2"
                         style={{ height: "fit-content" }}
-                      >
-                        Tên khác
-                      </span>
+                      >{t("Tên khác")}</span>
                       <span className="small text-muted">
                         {variety.Species.other_names}
                       </span>
@@ -929,32 +765,24 @@ const VarietyDetailPage = () => {
                   )}
 
                   <div className="mt-3 p-3 bg-light rounded border border-light">
-                    <b className="small text-dark mb-1 d-block">
-                      Công dụng chính:
-                    </b>
+                    <b className="small text-dark mb-1 d-block">{t("Công dụng chính:")}</b>
                     {variety.Species?.uses ? (
                       <span className="text-muted small text-justify d-block">
                         {variety.Species.uses}
                       </span>
                     ) : (
-                      <span className="text-muted small fst-italic opacity-75">
-                        Chưa ghi nhận công dụng loài.
-                      </span>
+                      <span className="text-muted small fst-italic opacity-75">{t("Chưa ghi nhận công dụng loài.")}</span>
                     )}
                   </div>
 
                   <div className="mt-2 p-3 bg-light rounded border border-light">
-                    <b className="small text-dark mb-1 d-block">
-                      Mô tả sinh học Loài:
-                    </b>
+                    <b className="small text-dark mb-1 d-block">{t("Mô tả sinh học Loài:")}</b>
                     {variety.Species?.description ? (
                       <span className="text-muted small text-justify d-block">
                         {variety.Species.description}
                       </span>
                     ) : (
-                      <span className="text-muted small fst-italic opacity-75">
-                        Chưa có mô tả chung của loài.
-                      </span>
+                      <span className="text-muted small fst-italic opacity-75">{t("Chưa có mô tả chung của loài.")}</span>
                     )}
                   </div>
                 </td>
@@ -977,18 +805,16 @@ const VarietyDetailPage = () => {
           className="bg-white border-bottom shadow-sm z-3"
         >
           <Modal.Title className="fw-bold text-success">
-            <FaGlobeAsia className="me-2 text-primary" /> Chi tiết Phân bố Địa
-            lý
-          </Modal.Title>
+            <FaGlobeAsia className="me-2 text-primary" /> {t("Chi tiết Phân bố Địa lý")}</Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-0 bg-light">
           <Table hover responsive className="mb-0 align-middle bg-white">
             <thead className="table-light position-sticky top-0 shadow-sm z-2">
               <tr>
-                <th className="p-3">Tỉnh/Thành phố</th>
-                <th className="p-3">Quốc gia</th>
-                <th className="p-3">Trạng thái</th>
-                <th className="p-3 w-50">Mô tả chi tiết</th>
+                <th className="p-3">{t("Tỉnh/Thành phố")}</th>
+                <th className="p-3">{t("Quốc gia")}</th>
+                <th className="p-3">{t("Trạng thái")}</th>
+                <th className="p-3 w-50">{t("Mô tả chi tiết")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1001,12 +827,12 @@ const VarietyDetailPage = () => {
                   <td className="p-3">
                     <Badge
                       bg={
-                        uiMapping["DISTRIBUTION_STATUS"][dist.status].bg ||
+                        uiMapping.DISTRIBUTION_STATUS?.[dist.status]?.bg ||
                         "info"
                       }
                       className="bg-opacity-75"
                     >
-                      {uiMapping["DISTRIBUTION_STATUS"][dist.status].label}
+                      {uiMapping.DISTRIBUTION_STATUS?.[dist.status]?.label}
                     </Badge>
                   </td>
                   <td className="p-3 text-muted small text-justify">

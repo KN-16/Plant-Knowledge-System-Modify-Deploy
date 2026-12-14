@@ -1,3 +1,5 @@
+import { resolvePublicImage } from "./imagePreview";
+import { useLocale } from "../../i18n/useLocale";
 import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
 import { Badge, Button } from "react-bootstrap";
@@ -10,6 +12,7 @@ import "swiper/css/navigation";
 import { Navigation, Autoplay } from "swiper/modules";
 
 const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
+  const { t, commonName } = useLocale();
   const [swiperInstance, setSwiperInstance] = useState(null);
   const navigate = useNavigate();
 
@@ -25,9 +28,7 @@ const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
 
   if (!images || images.length === 0)
     return (
-      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed mt-3">
-        Chưa tìm thấy dữ liệu tương đồng.
-      </div>
+      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed mt-3">{t("Chưa tìm thấy dữ liệu tương đồng.")}</div>
     );
 
   return (
@@ -51,20 +52,18 @@ const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
           <div
             className={`position-relative rounded-3 overflow-hidden shadow-sm border cursor-zoom-in group-hover ${index === 0 ? "border-warning border-2 shadow" : ""}`}
             style={{ height: "140px" }}
-            onClick={() => onImageClick(`${backendUrl}${item.thumbnail}`)}
+            onClick={() => onImageClick(resolvePublicImage(item.thumbnail, backendUrl))}
           >
             {index === 0 && (
               <Badge
                 bg="warning"
                 text="dark"
                 className="position-absolute top-0 start-0 m-2 z-1 shadow px-2 py-1"
-              >
-                🔥 Khớp nhất
-              </Badge>
+              >{t("🔥 Khớp nhất")}</Badge>
             )}
 
             <PublicImage
-              src={`${backendUrl}${item.thumbnail}`}
+              src={resolvePublicImage(item.thumbnail, backendUrl)}
               className="w-100 h-100 object-fit-cover transition-transform"
               alt="part"
             />
@@ -79,10 +78,9 @@ const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
               <small
                 className={`caption-similarity badge ${index === 0 ? "bg-warning text-dark" : "bg-success"}`}
               >
-                {(item.similarity * 100).toFixed(2)}% Khớp
-              </small>
+                {(item.similarity * 100).toFixed(2)}{t("% Khớp")}</small>
               <div className="text-white small text-truncate fw-bold mt-1">
-                {item.common_name}
+                {commonName(item)}
               </div>
               <Button
                 variant="link"
@@ -92,9 +90,7 @@ const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
                   e.stopPropagation();
                   navigate(`/varieties/${item.variety_id}`);
                 }}
-              >
-                Xem chi tiết
-              </Button>
+              >{t("Xem chi tiết")}</Button>
             </div>
           </div>
         </SwiperSlide>

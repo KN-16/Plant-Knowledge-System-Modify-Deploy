@@ -1,3 +1,4 @@
+import { useLocale } from "../../i18n/useLocale";
 import { Button, Row, Col } from "react-bootstrap";
 import PublicLoading from "./PublicLoading";
 
@@ -8,8 +9,9 @@ function getLibraryGridColumns(expanded) {
 }
 
 export default function LibraryResults({ loading, error, retry, expanded, children }) {
+  const { t } = useLocale();
   return (
-    <section data-library-results aria-label="Kết quả tra cứu" aria-busy={loading}>
+    <section data-library-results aria-label={t("Kết quả tra cứu")} aria-busy={loading}>
       {loading ? (
         <>
           <Row className={`g-3 g-md-4 ${getLibraryGridColumns(expanded)}`} aria-hidden="true">
@@ -22,12 +24,12 @@ export default function LibraryResults({ loading, error, retry, expanded, childr
               </Col>
             ))}
           </Row>
-          <PublicLoading label="Đang tải kết quả…" className="public-loading-results" />
+          <PublicLoading label={t("Đang tải kết quả…")} className="public-loading-results" />
         </>
       ) : error ? (
         <div className="p-4 text-center bg-white rounded-4" role="alert">
-          <p>Tải kết quả thất bại.</p>
-          <Button variant="outline-success" onClick={retry}>Thử lại</Button>
+          <p>{t("Tải kết quả thất bại.")}</p>
+          <Button variant="outline-success" onClick={retry}>{t("Thử lại")}</Button>
         </div>
       ) : children}
     </section>

@@ -1,5 +1,6 @@
+import { useLocale } from "../../../i18n/useLocale";
 import PublicImage from "../../../components/common/PublicImage";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Container,
   Row,
@@ -31,9 +32,12 @@ import "./HomePage.css";
 import LatestPlantsSection from "./LatestPlantsSection";
 
 const HomePage = () => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
 
+  const searchInput = useRef(null);
+  const [searchError, setSearchError] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [searchRank, setSearchRank] = useState("species"); // Mặc định tìm kiếm theo cấp bậc Loài
   const [showGuide, setShowGuide] = useState(false);
@@ -55,17 +59,19 @@ const HomePage = () => {
   });
 
   useEffect(() => {
+    const request = new AbortController();
     const fetchHomeData = async () => {
       try {
-        const data = await publicService.getHomeData();
-        setHomeData(data);
+        const data = await publicService.getHomeData(request.signal);
+        if (!request.signal.aborted) setHomeData(data);
       } catch (error) {
-        console.error("Lỗi khi tải dữ liệu trang chủ:", error);
+        if (!request.signal.aborted) console.error("Lỗi khi tải dữ liệu trang chủ:", error);
       } finally {
-        setLoading(false);
+        if (!request.signal.aborted) setLoading(false);
       }
     };
     fetchHomeData();
+    return () => request.abort();
   }, []);
 
   useEffect(() => {
@@ -77,12 +83,14 @@ const HomePage = () => {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchTerm?.trim() && searchTerm.trim() !== "") {
-      // Điều hướng sang trang gốc đính kèm cờ phân tầng display_rank tương ứng cấu trúc tra cứu công khai
-      navigate(
-        `/taxonomy?search=${encodeURIComponent(searchTerm.trim())}&display_rank=${searchRank}`,
-      );
+    const keyword = searchTerm.trim();
+    if (!keyword) {
+      setSearchError(true);
+      searchInput.current?.focus();
+      return;
     }
+    const params = new URLSearchParams({ search: keyword, display_rank: searchRank });
+    navigate("/taxonomy?" + params);
   };
 
   const handleImageSearch = async () => {
@@ -91,21 +99,17 @@ const HomePage = () => {
       toast: true,
       position: "top-end",
       icon: "info",
-      title: "Tính năng nhận diện bằng hình ảnh đang phát triển",
+      title: t("Tính năng nhận diện bằng hình ảnh đang phát triển"),
       showConfirmButton: false,
       timer: 3500,
       timerProgressBar: true,
     });
   };
 
-  const handleTagClick = (tag) => {
-    navigate(`/species?search=${encodeURIComponent(tag)}&display_rank=species`);
-  };
-
   return (
     <div className="homepage-wrapper bg-light font-sans">
       <Helmet>
-        <title>PlantDB | Nền Tảng Số Hóa Hình Thái Thực Vật</title>
+        <title>{t("PlantDB | Nền Tảng Số Hóa Hình Thái Thực Vật")}</title>
         <meta
           name="description"
           content="Khám phá đa dạng sinh học với PlantDB - hệ thống cơ sở dữ liệu hình thái thực vật, hỗ trợ tra cứu, định danh chuẩn khoa học."
@@ -123,20 +127,15 @@ const HomePage = () => {
             className="home-hero-label mb-4 px-4 py-2 text-uppercase rounded-pill fw-bold shadow-sm"
             style={{ letterSpacing: "1px" }}
           >
-            <FaGlobeAsia className="me-2" /> Nền Tảng Dữ Liệu Thực Vật Học
-          </Badge>
+            <FaGlobeAsia className="me-2" /> {t("Nền Tảng Dữ Liệu Thực Vật Học")}</Badge>
 
-          <h1 className="display-4 fw-bolder mb-3 text-white text-shadow-sm">
-            Khám Phá <span className="text-warning">Đa Dạng Sinh Học</span>
+          <h1 className="display-4 fw-bolder mb-3 text-white text-shadow-sm">{t("Khám Phá")} <span className="text-warning">{t("Đa Dạng Sinh Học")}</span>
           </h1>
 
           <p
             className="lead mb-4 mx-auto text-white-50"
             style={{ maxWidth: "700px", fontSize: "1.1rem" }}
-          >
-            Hệ sinh thái lưu trữ, tra cứu và nhận diện tự động hình thái các
-            loài thực vật đặc hữu và quý hiếm tại Việt Nam.
-          </p>
+          >{t("Hệ sinh thái lưu trữ, tra cứu và nhận diện tự động hình thái các loài thực vật đặc hữu và quý hiếm tại Việt Nam.")}</p>
 
           {/* THANH SEARCH TÍCH HỢP HỘP CHỌN PHÂN TẦNG */}
           <div
@@ -144,42 +143,53 @@ const HomePage = () => {
             style={{ maxWidth: "850px" }}
           >
             <Form
+              noValidate
+              role="search"
               onSubmit={handleSearch}
               className="home-search-form w-100 d-flex align-items-center m-0"
             >
               {/* <FaSearch className="text-muted ms-4 me-2 fs-5 d-none d-sm-block" /> */}
 
               <Form.Select
-                aria-label="Cấp phân loại"
+                aria-label={t("Cấp phân loại")}
                 value={searchRank}
                 onChange={(e) => setSearchRank(e.target.value)}
                 className="border-0 shadow-none fw-bold text-success bg-transparent pe-0 cursor-pointer"
                 style={{ width: "160px", fontSize: "0.9rem" }}
               >
-                <option value="phylum">Ngành (Phylum)</option>
-                <option value="class">Lớp (Class)</option>
-                <option value="order">Bộ (Order)</option>
-                <option value="family">Họ (Family)</option>
-                <option value="genus">Chi (Genus)</option>
-                <option value="species">Loài (Species)</option>
-                <option value="variety">Biến thể (Variety)</option>
+                <option value="phylum">{t("Ngành (Phylum)")}</option>
+                <option value="class">{t("Lớp (Class)")}</option>
+                <option value="order">{t("Bộ (Order)")}</option>
+                <option value="family">{t("Họ (Family)")}</option>
+                <option value="genus">{t("Chi")}</option>
+                <option value="species">{t("Loài (Species)")}</option>
+                <option value="variety">{t("Biến thể (Variety)")}</option>
               </Form.Select>
 
               {/* <div className="vr mx-2 bg-secondary bg-opacity-25 d-none d-sm-block" style={{ height: '24px' }}></div> */}
 
               <Form.Control
                 type="search"
-                aria-label="Tên cây hoặc danh pháp"
-                placeholder="Tên cây, danh pháp hoặc mã hệ thống"
+                aria-label={t("Tên cây hoặc danh pháp")}
+                placeholder={t("Tên cây, danh pháp hoặc mã")}
+                ref={searchInput}
+                maxLength={120}
+                required
+                isInvalid={searchError}
+                aria-invalid={searchError || undefined}
+                aria-describedby={searchError ? "home-search-error" : undefined}
                 className="border-0 shadow-none py-2 px-1 fs-6 bg-transparent"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setSearchError(false);
+                }}
               />
               <Button
                 variant="light"
                 className="rounded-circle text-success me-2 hover-bg-success-light flex-shrink-0"
                 onClick={handleImageSearch}
-                aria-label="Tìm kiếm bằng ảnh"
+                aria-label={t("Tìm kiếm bằng ảnh")}
               >
                 <FaCamera size={19} />
               </Button>
@@ -188,10 +198,13 @@ const HomePage = () => {
                 type="submit"
                 className="rounded-pill px-4 px-md-5 fw-bold flex-shrink-0"
                 style={{ backgroundColor: "#198754", height: "46px" }}
-              >
-                TÌM KIẾM
-              </Button>
+              >{t("TÌM KIẾM")}</Button>
             </Form>
+            {searchError && (
+              <p id="home-search-error" className="text-white mt-2 mb-0" role="alert">
+                {t("Nhập tên cây, danh pháp hoặc mã để tìm kiếm.")}
+              </p>
+            )}
           </div>
           {/* 
                     <div className="mt-4 d-flex justify-content-center align-items-center flex-wrap gap-2">
@@ -218,9 +231,7 @@ const HomePage = () => {
             }}
           >
             <h6 className="text-warning fw-bolder mb-4 fs-6 d-none d-md-flex align-items-center justify-content-center justify-content-sm-start text-uppercase tracking-wider">
-              <FaInfoCircle className="me-2 fs-5 text-warning" /> Cẩm Nang Hướng
-              Dẫn Tra Cứu & Khai Thác Hệ Thống
-            </h6>
+              <FaInfoCircle className="me-2 fs-5 text-warning" /> {t("Cẩm Nang Hướng Dẫn Tra Cứu & Khai Thác Hệ Thống")}</h6>
 
             <Button
               variant="link"
@@ -229,8 +240,7 @@ const HomePage = () => {
               aria-controls="home-search-guide"
               onClick={() => setShowGuide(!showGuide)}
             >
-              <FaInfoCircle className="me-2" /> Hướng dẫn tra cứu
-            </Button>
+              <FaInfoCircle className="me-2" /> {t("Hướng dẫn tra cứu")}</Button>
             <Row id="home-search-guide" className={`g-4 d-md-flex ${showGuide ? "mt-1" : "d-none"}`}>
               {/* Ý 1: ĐỊNH HƯỚNG CẤP BẬC & ĐIỀU HƯỚNG NHANH */}
               <Col md={6} className="d-flex align-items-start">
@@ -241,20 +251,12 @@ const HomePage = () => {
                   <strong
                     className="d-block text-warning small mb-1"
                     style={{ fontSize: "0.9rem" }}
-                  >
-                    1. Định Hướng Cấp Bậc & Điều Hướng
-                  </strong>
+                  >{t("1. Định Hướng Cấp Bậc & Điều Hướng")}</strong>
                   <span
                     className="text-light opacity-90 lh-base d-block"
                     style={{ fontSize: "0.85rem" }}
-                  >
-                    Tùy chỉnh hộp chọn Phân tầng ngay bên cạnh ô tìm kiếm (từ{" "}
-                    <b>Ngành</b> xuống tới <b>Biến thể</b>) để ép hệ thống
-                    chuyển luồng tra cứu chính xác. Bạn cũng có thể truy cập
-                    nhanh các danh mục đa bậc này bất kỳ lúc nào thông qua thanh
-                    menu thả xuống <b>"Thư viện Thực vật"</b> trên thanh điều
-                    hướng chính.
-                  </span>
+                  >{t("Tùy chỉnh hộp chọn Phân tầng ngay bên cạnh ô tìm kiếm (từ")}{" "}
+                    <b>{t("Ngành")}</b> {t("xuống tới")} <b>{t("Biến thể")}</b>{t(") để ép hệ thống chuyển luồng tra cứu chính xác. Bạn cũng có thể truy cập nhanh các danh mục đa bậc này bất kỳ lúc nào thông qua thanh menu thả xuống")} <b>"Thư viện Thực vật"</b> {t("trên thanh điều hướng chính.")}</span>
                 </div>
               </Col>
 
@@ -267,20 +269,13 @@ const HomePage = () => {
                   <strong
                     className="d-block text-warning small mb-1"
                     style={{ fontSize: "0.9rem" }}
-                  >
-                    2. Tra Cứu Phổ Thông & Lọc Mô Tả
-                  </strong>
+                  >{t("2. Tra Cứu Phổ Thông & Lọc Mô Tả")}</strong>
                   <span
                     className="text-light opacity-90 lh-base d-block"
                     style={{ fontSize: "0.85rem" }}
-                  >
-                    Người dùng phổ thông tìm kiếm loài cây, cây trồng nông
-                    nghiệp nên ưu tiên chọn danh mục <b>Loài (Species)</b> hoặc{" "}
-                    <b>Biến thể (Variety)</b>. Trường hợp không rõ tên gọi, hãy
-                    vào trang thư viện, kích hoạt các phân khu tại{" "}
-                    <b>Sidebar Bộ lọc</b> để nhập mô tả hình thái đặc trưng (mép
-                    lá, kiểu thân, màu hoa) nhằm thu hẹp phạm vi.
-                  </span>
+                  >{t("Người dùng phổ thông tìm kiếm loài cây, cây trồng nông nghiệp nên ưu tiên chọn danh mục")} <b>{t("Loài (Species)")}</b> {t("hoặc")}{" "}
+                    <b>{t("Biến thể (Variety)")}</b>{t(". Trường hợp không rõ tên gọi, hãy vào trang thư viện, kích hoạt các phân khu tại")}{" "}
+                    <b>Sidebar Bộ lọc</b> {t("để nhập mô tả hình thái đặc trưng (mép lá, kiểu thân, màu hoa) nhằm thu hẹp phạm vi.")}</span>
                 </div>
               </Col>
 
@@ -293,20 +288,14 @@ const HomePage = () => {
                   <strong
                     className="d-block text-warning small mb-1"
                     style={{ fontSize: "0.9rem" }}
-                  >
-                    3. Phạm Vi Thanh Tìm Kiếm Tự Do
-                  </strong>
+                  >{t("3. Phạm Vi Thanh Tìm Kiếm Tự Do")}</strong>
                   <span
                     className="text-light opacity-90 lh-base d-block"
                     style={{ fontSize: "0.85rem" }}
-                  >
-                    Thanh tìm kiếm tự do ở trang chủ chỉ tập trung nhận diện
-                    nhanh các chuỗi thông tin định danh tĩnh, bao gồm:{" "}
-                    <b>Mã định danh nội bộ</b> (VD: <code>SPC-000012</code>,{" "}
-                    <code>VAR-000001</code>), <b>Danh pháp khoa học Latin</b>,{" "}
-                    <b>Danh pháp gốc (Canonical name)</b> đã lược bỏ tên tác
-                    giả, hoặc <b>Tên thường gọi</b> đa ngôn ngữ.
-                  </span>
+                  >{t("Thanh tìm kiếm tự do ở trang chủ chỉ tập trung nhận diện nhanh các chuỗi thông tin định danh tĩnh, bao gồm:")}{" "}
+                    <b>{t("Mã định danh nội bộ")}</b> (VD: <code>SPC-000012</code>,{" "}
+                    <code>VAR-000001</code>), <b>{t("Danh pháp khoa học Latin")}</b>,{" "}
+                    <b>{t("Danh pháp gốc (Canonical name)")}</b> {t("đã lược bỏ tên tác giả, hoặc")} <b>{t("Tên thường gọi")}</b> {t("đa ngôn ngữ.")}</span>
                 </div>
               </Col>
 
@@ -319,20 +308,11 @@ const HomePage = () => {
                   <strong
                     className="d-block text-warning small mb-1"
                     style={{ fontSize: "0.9rem" }}
-                  >
-                    4. Nhận Diện Ảnh AI & So Sánh thực vật
-                  </strong>
+                  >{t("4. Nhận Diện Ảnh AI & So Sánh thực vật")}</strong>
                   <span
                     className="text-light opacity-90 lh-base d-block"
                     style={{ fontSize: "0.85rem" }}
-                  >
-                    Nhấn vào biểu tượng <b>Camera</b> trên thanh tìm kiếm để
-                    kích hoạt trí tuệ nhân tạo quét và tự động đối chiếu đặc
-                    trưng hình thái qua ảnh chụp thực tế. Đừng quên tận dụng
-                    tính năng <b>"So sánh"</b> dưới mỗi thẻ mẫu vật tại trang
-                    thư viện để thiết lập ma trận đối chiếu song song các đặc
-                    điểm sinh học nâng cao giữa nhiều đối tượng.
-                  </span>
+                  >{t("Nhấn vào biểu tượng")} <b>Camera</b> {t("trên thanh tìm kiếm để kích hoạt trí tuệ nhân tạo quét và tự động đối chiếu đặc trưng hình thái qua ảnh chụp thực tế. Đừng quên tận dụng tính năng")} <b>{t("\"So sánh\"")}</b> {t("dưới mỗi thẻ mẫu vật tại trang thư viện để thiết lập ma trận đối chiếu song song các đặc điểm sinh học nâng cao giữa nhiều đối tượng.")}</span>
                 </div>
               </Col>
             </Row>
@@ -349,25 +329,25 @@ const HomePage = () => {
           <Row className="g-3 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 justify-content-center">
             {[
               {
-                title: "Ngành (Phylum)",
+                title: t("Ngành (Phylum)"),
                 count: homeData.stats.totalPhyla,
                 color: "#198754",
                 icon: <FaProjectDiagram />,
               },
               {
-                title: "Lớp (Class)",
+                title: t("Lớp (Class)"),
                 count: homeData.stats.totalClasses,
                 color: "#0d6efd",
                 icon: <FaDna />,
               },
               {
-                title: "Bộ (Order)",
+                title: t("Bộ (Order)"),
                 count: homeData.stats.totalOrders,
                 color: "#712cf9",
                 icon: <FaTree />,
               },
               {
-                title: "Họ (Family)",
+                title: t("Họ (Family)"),
                 count: homeData.stats.totalFamilies,
                 color: "#6f42c1",
                 icon: <FaFilter />,
@@ -379,19 +359,19 @@ const HomePage = () => {
                 icon: <FaSeedling />,
               },
               {
-                title: "Loài (Species)",
+                title: t("Loài (Species)"),
                 count: homeData.stats.totalSpecies,
                 color: "#fd7e14",
                 icon: <FaLeaf />,
               },
               {
-                title: "Biến thể (Variety)",
+                title: t("Biến thể (Variety)"),
                 count: homeData.stats.totalVarieties,
                 color: "#dc3545",
                 icon: <FaCheck />,
               },
               {
-                title: "Ảnh Số Hóa Nội Bộ",
+                title: t("Ảnh Số Hóa Nội Bộ"),
                 count: homeData.stats.totalImages,
                 color: "#20c997",
                 icon: <FaImages />,
@@ -459,13 +439,9 @@ const HomePage = () => {
                 className="d-inline-flex align-items-center bg-success bg-opacity-10 text-success px-3 py-2 text-uppercase rounded-pill fw-bold mb-3"
                 style={{ fontSize: "0.8rem", letterSpacing: "1px" }}
               >
-                <FaTree className="me-2 fs-6" /> Về Dự Án PlantDB
-              </div>
-              <h2 className="display-5 fw-bolder mb-4 text-dark lh-sm">
-                Nền Tảng Số Hóa <br />
-                <span className="text-success position-relative">
-                  Sinh Thái Học
-                  <svg
+                <FaTree className="me-2 fs-6" /> {t("Về Dự Án PlantDB")}</div>
+              <h2 className="display-5 fw-bolder mb-4 text-dark lh-sm">{t("Nền Tảng Số Hóa")} <br />
+                <span className="text-success position-relative">{t("Sinh Thái Học")}<svg
                     className="position-absolute start-0 w-100"
                     style={{ bottom: "-8px", height: "12px" }}
                     viewBox="0 0 200 12"
@@ -485,12 +461,7 @@ const HomePage = () => {
               <p
                 className="text-secondary mb-5"
                 style={{ fontSize: "1.1rem", lineHeight: "1.8" }}
-              >
-                PlantDB cung cấp hệ thống quản trị và tra cứu hình thái cây
-                trồng chuyên sâu. Kiến trúc dữ liệu được thiết kế chuẩn khoa
-                học, hỗ trợ đắc lực cho sinh viên, nhà nghiên cứu và người đam
-                mê thực vật học.
-              </p>
+              >{t("PlantDB cung cấp hệ thống quản trị và tra cứu hình thái cây trồng chuyên sâu. Kiến trúc dữ liệu được thiết kế chuẩn khoa học, hỗ trợ đắc lực cho sinh viên, nhà nghiên cứu và người đam mê thực vật học.")}</p>
               <Row className="g-3 mt-2">
                 <Col sm={4} xs={12}>
                   <Card className="border border-light bg-white rounded-4 h-100 transition-all hover-lift shadow-sm">
@@ -498,15 +469,11 @@ const HomePage = () => {
                       <div className="bg-success bg-opacity-10 d-inline-block p-3 rounded-circle mb-3">
                         <FaGlobeAsia className="text-success fs-4" />
                       </div>
-                      <h6 className="fw-bold text-dark mb-2">
-                        Hệ sinh thái VN
-                      </h6>
+                      <h6 className="fw-bold text-dark mb-2">{t("Hệ sinh thái VN")}</h6>
                       <p
                         className="text-muted mb-0"
                         style={{ fontSize: "0.85rem" }}
-                      >
-                        Thực vật đặc hữu & đa dạng sinh học.
-                      </p>
+                      >{t("Thực vật đặc hữu & đa dạng sinh học.")}</p>
                     </Card.Body>
                   </Card>
                 </Col>
@@ -516,15 +483,11 @@ const HomePage = () => {
                       <div className="bg-primary bg-opacity-10 d-inline-block p-3 rounded-circle mb-3">
                         <FaDna className="text-primary fs-4" />
                       </div>
-                      <h6 className="fw-bold text-dark mb-2">
-                        Phân loại chuẩn
-                      </h6>
+                      <h6 className="fw-bold text-dark mb-2">{t("Phân loại chuẩn")}</h6>
                       <p
                         className="text-muted mb-0"
                         style={{ fontSize: "0.85rem" }}
-                      >
-                        Cấu trúc phân cấp chuẩn khoa học.
-                      </p>
+                      >{t("Cấu trúc phân cấp chuẩn khoa học.")}</p>
                     </Card.Body>
                   </Card>
                 </Col>
@@ -534,13 +497,11 @@ const HomePage = () => {
                       <div className="bg-warning bg-opacity-10 d-inline-block p-3 rounded-circle mb-3">
                         <FaCamera className="text-warning fs-4" />
                       </div>
-                      <h6 className="fw-bold text-dark mb-2">Tích hợp AI</h6>
+                      <h6 className="fw-bold text-dark mb-2">{t("Tích hợp AI")}</h6>
                       <p
                         className="text-muted mb-0"
                         style={{ fontSize: "0.85rem" }}
-                      >
-                        Trích xuất tư liệu thông minh qua ảnh chụp.
-                      </p>
+                      >{t("Trích xuất tư liệu thông minh qua ảnh chụp.")}</p>
                     </Card.Body>
                   </Card>
                 </Col>
@@ -598,9 +559,7 @@ const HomePage = () => {
                     <span
                       className="text-muted fw-medium"
                       style={{ fontSize: "0.75rem" }}
-                    >
-                      Nhận diện từ hình ảnh
-                    </span>
+                    >{t("Nhận diện từ hình ảnh")}</span>
                   </div>
                 </div>
                 <div
@@ -618,9 +577,7 @@ const HomePage = () => {
                   <span
                     className="fw-bold text-dark"
                     style={{ fontSize: "0.8rem" }}
-                  >
-                    Cơ sở dữ liệu mở
-                  </span>
+                  >{t("Cơ sở dữ liệu mở")}</span>
                 </div>
               </div>
             </Col>
@@ -630,7 +587,7 @@ const HomePage = () => {
 
       <LatestPlantsSection
         className="pt-4 pb-2 bg-light"
-        title="Loài Thực Vật Mới Cập Nhật"
+        title={t("Loài Thực Vật Mới Cập Nhật")}
         subtitle="KHÁM PHÁ LOÀI"
         data={homeData.latestSpecies}
         type="species"
@@ -639,7 +596,7 @@ const HomePage = () => {
 
       <LatestPlantsSection
         className="py-4 pb-2 bg-white"
-        title="Biến Thể Mới Cập Nhật"
+        title={t("Biến Thể Mới Cập Nhật")}
         subtitle="KHÁM PHÁ BIẾN THỂ"
         data={homeData.latestVarieties}
         type="variety"

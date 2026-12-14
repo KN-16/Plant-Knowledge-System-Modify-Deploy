@@ -1,3 +1,6 @@
+import { resolvePublicImage } from "../imagePreview";
+import { maxComparedPlants } from "../../../hooks/usePlantComparison";
+import { useLocale } from "../../../i18n/useLocale";
 import PublicImage from "../PublicImage";
 import React from "react";
 import { Row, Col, Card, Badge, Button, Spinner } from "react-bootstrap";
@@ -12,6 +15,7 @@ const VarietyGrid = ({
   backendUrl,
   isExpanded,
 }) => {
+  const { t, commonName } = useLocale();
   // Xử lý khi đang tải dữ liệu
   if (loading)
     return (
@@ -24,10 +28,8 @@ const VarietyGrid = ({
   if (!data || data.length === 0)
     return (
       <div className="text-center py-5 bg-white rounded-4 shadow-sm text-muted mt-3 border border-light">
-        <h5 className="fw-bold mb-2">Không tìm thấy dữ liệu</h5>
-        <p className="mb-0">
-          Hãy thử thay đổi từ khóa hoặc điều chỉnh lại bộ lọc.
-        </p>
+        <h5 className="fw-bold mb-2">{t("Không tìm thấy dữ liệu")}</h5>
+        <p className="mb-0">{t("Hãy thử thay đổi từ khóa hoặc điều chỉnh lại bộ lọc.")}</p>
       </div>
     );
 
@@ -43,9 +45,7 @@ const VarietyGrid = ({
           (i) => i.variety_id === plant.variety_id,
         );
         // Xử lý đường dẫn ảnh (Sử dụng ảnh mặc định nếu không có)
-        const imgUrl = plant.thumbnail
-          ? `${backendUrl}${plant.thumbnail}`
-          : "/default-plant.png";
+        const imgUrl = resolvePublicImage(plant.thumbnail, backendUrl);
         const imageCount = plant.image_count || 0;
 
         return (
@@ -66,7 +66,7 @@ const VarietyGrid = ({
                   fetchPriority={index === 0 ? "high" : "auto"}
                   className="h-100 w-100"
                   style={{ objectFit: "cover" }}
-                  alt={plant.common_name || plant.variety_name}
+                  alt={commonName(plant) || plant.variety_name}
                 />
 
                 {/* Huy hiệu số lượng ảnh ở góc trên cùng bên phải */}
@@ -108,7 +108,7 @@ const VarietyGrid = ({
                       className="public-card-link stretched-link text-reset"
                       onClick={() => onNavigate(plant.variety_id)}
                     >
-                      {plant.common_name || plant.variety_name}
+                      {commonName(plant) || plant.variety_name}
                     </button>
                   </h6>
 
@@ -117,7 +117,7 @@ const VarietyGrid = ({
                     className="text-truncate mt-1"
                     style={{ fontSize: "0.95rem", color: "#c1d5c9" }}
                   >
-                    {plant.Species?.vietnamese_name ||
+                    {commonName(plant.Species) ||
                       plant.Species?.scientific_name ||
                       ""}
                   </div>
@@ -129,7 +129,7 @@ const VarietyGrid = ({
                 {/* Cụm icon thống kê */}
                 <div className="text-muted small d-flex align-items-center gap-3">
                   <span
-                    title="Lượt xem"
+                    title={t("Lượt xem")}
                     className="d-flex align-items-center fw-medium"
                   >
                     <FaEye className="me-1 text-secondary opacity-75" />{" "}
@@ -139,6 +139,8 @@ const VarietyGrid = ({
 
                 {/* Nút thêm vào danh sách So sánh */}
                 <Button
+                    disabled={!isSelected && compareList.length >= maxComparedPlants}
+                    title={!isSelected && compareList.length >= maxComparedPlants ? t("Tối đa {0} mục so sánh.", [maxComparedPlants]) : undefined}
                   variant={isSelected ? "success" : "outline-success"}
                   size="sm"
                   className="public-card-compare position-relative z-2 rounded-pill px-3 fw-bold d-flex align-items-center transition-all"
@@ -148,7 +150,7 @@ const VarietyGrid = ({
                 >
                   {isSelected ? <FaCheck className="me-1" /> : "+"}
                   <span className="ms-1">
-                    {isSelected ? "Đã chọn" : "So sánh"}
+                    {isSelected ? t("Đã chọn") : t("So sánh")}
                   </span>
                 </Button>
               </Card.Body>

@@ -1,5 +1,15 @@
 export const PLACEHOLDER = "/default-plant.png";
 
+export function resolvePublicImage(source, backendOrigin) {
+  if (typeof source !== "string" || !source.trim()) return PLACEHOLDER;
+  if (/^https?:\/\//i.test(source)) return source;
+  if (/^\/?uploads\//.test(source)) {
+    return (backendOrigin || "").replace(/\/$/, "") + "/" + source.replace(/^\//, "");
+  }
+  if (source.startsWith("/") && !source.startsWith("//")) return source;
+  return PLACEHOLDER;
+}
+
 const imageSizes = {
   icon: { widths: [60, 120], sizes: "48px" },
   card: { widths: [250, 330, 500, 960], sizes: "(max-width: 575px) 94vw, (max-width: 991px) 45vw, 320px" },

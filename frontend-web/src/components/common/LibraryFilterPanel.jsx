@@ -1,8 +1,10 @@
+import { useLocale } from "../../i18n/useLocale";
 import { useState, useId } from "react";
 import { Button, Offcanvas } from "react-bootstrap";
 import { FaFilter } from "react-icons/fa";
 
 export default function LibraryFilterPanel({ children, onOpen }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const id = useId();
   const close = () => setOpen(false);
@@ -19,8 +21,7 @@ export default function LibraryFilterPanel({ children, onOpen }) {
           setOpen(true);
         }}
       >
-        <FaFilter className="me-2" /> Bộ lọc nâng cao
-      </Button>
+        <FaFilter className="me-2" /> {t("Bộ lọc nâng cao")}</Button>
       <Offcanvas
         id={id}
         aria-labelledby={id + "-title"}
@@ -29,8 +30,8 @@ export default function LibraryFilterPanel({ children, onOpen }) {
         onHide={close}
         className="public-filter-panel"
       >
-        <Offcanvas.Header closeButton closeLabel="Đóng bộ lọc">
-          <Offcanvas.Title id={id + "-title"}>Bộ lọc nâng cao</Offcanvas.Title>
+        <Offcanvas.Header closeButton closeLabel={t("Đóng bộ lọc")}>
+          <Offcanvas.Title id={id + "-title"}>{t("Bộ lọc nâng cao")}</Offcanvas.Title>
         </Offcanvas.Header>
         <Offcanvas.Body>{children(close)}</Offcanvas.Body>
       </Offcanvas>

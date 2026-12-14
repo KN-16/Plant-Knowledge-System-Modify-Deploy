@@ -1,12 +1,14 @@
+import { useLocale } from "../../i18n/useLocale";
 import React, { useState, useRef } from "react";
 import { Modal, Button, Badge } from "react-bootstrap";
 import ReactCrop, { convertToPercentCrop } from "react-image-crop"; // THÊM convertToPercentCrop
 import "react-image-crop/dist/ReactCrop.css";
 import { FaUpload, FaLeaf, FaTree, FaSearch } from "react-icons/fa";
-import { useNavigate, createSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 
 const ImageSearchModal = ({ show, onHide }) => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const [imgSrc, setImgSrc] = useState("");
 
@@ -38,8 +40,7 @@ const ImageSearchModal = ({ show, onHide }) => {
   };
 
   // Khi ảnh load xong, set mặc định khung crop là 80% nằm ở giữa
-  const onImageLoad = (e) => {
-    const { width, height } = e.currentTarget;
+  const onImageLoad = () => {
     const defaultCrop = {
       unit: "%",
       width: 100,
@@ -88,14 +89,14 @@ const ImageSearchModal = ({ show, onHide }) => {
 
   const handleSearch = () => {
     if (!imgSrc || selectedParts.length === 0)
-      return alert("Vui lòng chọn ảnh và ít nhất 1 bộ phận");
+      return alert(t("Vui lòng chọn ảnh và ít nhất 1 bộ phận"));
 
     const croppedBase64 = getCroppedImgBase64();
     if (!croppedBase64) {
       return Swal.fire({
         icon: "error",
-        title: "Khoanh vùng không hợp lệ!",
-        text: "Vui lòng kéo khung chọn trên ảnh",
+        title: t("Khoanh vùng không hợp lệ!"),
+        text: t("Vui lòng kéo khung chọn trên ảnh"),
         showConfirmButton: false,
         timer: 1500,
       });
@@ -136,8 +137,7 @@ const ImageSearchModal = ({ show, onHide }) => {
     >
       <Modal.Header closeButton className="border-0 bg-light">
         <Modal.Title className="fw-bold text-success d-flex align-items-center">
-          <FaSearch className="me-2" /> Tìm kiếm thực vật bằng ảnh
-        </Modal.Title>
+          <FaSearch className="me-2" /> {t("Tìm kiếm thực vật bằng ảnh")}</Modal.Title>
       </Modal.Header>
       <Modal.Body className="p-4">
         <div className="mb-4 text-center">
@@ -152,18 +152,15 @@ const ImageSearchModal = ({ show, onHide }) => {
             htmlFor="upload-search"
             className="btn btn-outline-success border-dashed w-100 py-3"
           >
-            <FaUpload className="me-2" /> Chọn ảnh tải lên
-          </label>
+            <FaUpload className="me-2" /> {t("Chọn ảnh tải lên")}</label>
         </div>
 
         {imgSrc && (
           <div className="d-flex flex-column align-items-center bg-dark rounded-3 overflow-hidden mb-4 p-2">
-            <span className="text-white-50 small mb-2">
-              Kéo thả khung để khoanh vùng vị trí cần nhận diện
-            </span>
+            <span className="text-white-50 small mb-2">{t("Kéo thả khung để khoanh vùng vị trí cần nhận diện")}</span>
             <ReactCrop
               crop={crop}
-              onChange={(pixelCrop, percentCrop) => {
+              onChange={(pixelCrop) => {
                 setCrop(pixelCrop); // Giữ pixelCrop cho thư viện mượt
                 // Nếu có ảnh, tính toán lại % chuẩn xác
                 if (imgRef.current) {
@@ -192,9 +189,7 @@ const ImageSearchModal = ({ show, onHide }) => {
           </div>
         )}
 
-        <div className="mb-2 fw-bold text-muted small">
-          Chọn bộ phận nhận diện (Có thể chọn nhiều)
-        </div>
+        <div className="mb-2 fw-bold text-muted small">{t("Chọn bộ phận nhận diện (Có thể chọn nhiều)")}</div>
         <div className="d-flex gap-2">
           <Badge
             pill
@@ -203,8 +198,7 @@ const ImageSearchModal = ({ show, onHide }) => {
             className="p-3 cursor-pointer border shadow-sm"
             onClick={() => togglePart("Leaf")}
           >
-            <FaLeaf className="me-1" /> Lá cây
-          </Badge>
+            <FaLeaf className="me-1" /> {t("Lá cây")}</Badge>
           <Badge
             pill
             bg={selectedParts.includes("Stem") ? "success" : "light"}
@@ -212,8 +206,7 @@ const ImageSearchModal = ({ show, onHide }) => {
             className="p-3 cursor-pointer border shadow-sm"
             onClick={() => togglePart("Stem")}
           >
-            <FaTree className="me-1" /> Thân cây
-          </Badge>
+            <FaTree className="me-1" /> {t("Thân cây")}</Badge>
           <Badge
             pill
             bg={selectedParts.includes("Flower") ? "success" : "light"}
@@ -231,9 +224,7 @@ const ImageSearchModal = ({ show, onHide }) => {
           className="w-100 rounded-pill py-2 fw-bold"
           onClick={handleSearch}
           disabled={!imgSrc || selectedParts.length === 0 || !percentCropData}
-        >
-          Bắt đầu trích xuất & Tìm kiếm
-        </Button>
+        >{t("Bắt đầu trích xuất & Tìm kiếm")}</Button>
       </Modal.Footer>
 
       <style>{`

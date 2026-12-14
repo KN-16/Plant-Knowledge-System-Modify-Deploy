@@ -1,3 +1,4 @@
+import { useLocale } from "../../../i18n/useLocale";
 import PublicImage from "../PublicImage";
 import React from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -15,6 +16,7 @@ export default function TaxonomyCarousel({
   type,
   sort = "createdAt_desc",
 }) {
+  const { t, commonName } = useLocale();
   const entity_list = data || [];
   const apiUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
@@ -25,15 +27,12 @@ export default function TaxonomyCarousel({
           {subtitle && <span className="carousel-subtitle">{subtitle}</span>}
           <h2 className="carousel-title">{title}</h2>
         </div>
-        <Link className="carousel-view-all" to={`/taxonomy/?display_rank=${type}&sort=${sort}`}>
-          Xem tất cả <FaArrowRight className="ms-2" size={14} />
+        <Link className="carousel-view-all" to={`/taxonomy/?display_rank=${type}&sort=${sort}`}>{t("Xem tất cả")} <FaArrowRight className="ms-2" size={14} />
         </Link>
       </div>
 
       {entity_list.length === 0 ? (
-        <div className="text-center py-5 text-muted">
-          Chưa có dữ liệu để hiển thị.
-        </div>
+        <div className="text-center py-5 text-muted">{t("Chưa có dữ liệu để hiển thị.")}</div>
       ) : (
         <Swiper
           modules={[Navigation, A11y]}
@@ -63,13 +62,13 @@ export default function TaxonomyCarousel({
                 >
                   <PublicImage
                     src={imageUrl}
-                    alt={item.common_name}
+                    alt=""
                     className="carousel-image"
                   />
                   <div className="carousel-overlay"></div>
 
                   <div className="carousel-caption-custom">
-                    <p className="caption-subtitle">{item.common_name}</p>
+                    <p className="caption-subtitle">{commonName(item)}</p>
 
                     <h5 className="caption-title">
                       {item.canonical_name || item.scientific_name}

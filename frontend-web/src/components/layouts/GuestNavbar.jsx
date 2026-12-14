@@ -1,417 +1,113 @@
-import React, { useState } from "react";
-import {
-  Navbar,
-  Container,
-  Form,
-  InputGroup,
-  Button,
-  Nav,
-  OverlayTrigger,
-  Popover,
-  NavDropdown,
-} from "react-bootstrap";
-import {
-  FaLeaf,
-  FaSearch,
-  FaCamera,
-  FaBookOpen,
-  FaHome,
-  FaInfoCircle,
-} from "react-icons/fa";
-import {
-  Link,
-  NavLink,
-  useNavigate,
-  useLocation,
-  createSearchParams,
-} from "react-router-dom";
+import { useRef, useState } from "react";
+import { Button, Container, Form, InputGroup, Nav, Navbar, NavDropdown } from "react-bootstrap";
+import { FaBookOpen, FaHome, FaLeaf, FaSearch } from "react-icons/fa";
+import { Link, NavLink, createSearchParams, useLocation, useNavigate } from "react-router-dom";
+import { useLocale } from "../../i18n/useLocale";
 
-const GuestNavbar = () => {
+const ranks = [
+  ["species", "Loài"],
+  ["variety", "Biến thể"],
+  ["genus", "Chi"],
+  ["family", "Họ"],
+  ["order", "Bộ"],
+  ["class", "Lớp"],
+  ["phylum", "Ngành"],
+];
+
+export default function GuestNavbar() {
+  const { language, setLanguage, t } = useLocale();
   const navigate = useNavigate();
-  const location = useLocation();
-  const isHomePage = location.pathname === "/";
-
-  const [searchValue, setSearchValue] = useState("");
+  const { pathname } = useLocation();
+  const input = useRef(null);
+  const [search, setSearch] = useState("");
+  const [rank, setRank] = useState("species");
   const [expanded, setExpanded] = useState(false);
-  const [searchRank, setSearchRank] = useState("species"); // Mặc định tìm kiếm theo cấp bậc Loài
+  const [invalid, setInvalid] = useState(false);
 
-  // Xử lý gửi từ khóa tìm kiếm tự do từ thanh điều hướng chính
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    if (searchValue.trim() !== "") {
-      setExpanded(false);
-      navigate({
-        pathname: "/taxonomy",
-        search: createSearchParams({
-          search: searchValue.trim(),
-          display_rank: searchRank,
-        }).toString(),
-      });
-    }
-  };
-
-  // 🛠️ ĐIỀU CHỈNH LOGIC ĐIỀU HƯỚNG PHÂN LUỒNG QUERIES ĐA BẬC THEO YÊU CẦU MỚI
-  const handleDropdownNavigate = (rankType) => {
+  function openLibrary(displayRank, searchTerm = "") {
     setExpanded(false);
-
-    // Tuyến đường chung sử dụng display_rank query cho toàn bộ hệ thống phân loại học nâng cao
     navigate({
-      pathname: "/taxonomy", // Bạn có thể sửa thành '/library' tùy theo cấu hình Route của SpeciesLibraryPage
+      pathname: "/taxonomy",
       search: createSearchParams({
-        display_rank: rankType,
-        sort: "image_count_desc",
-        limit: 12,
-        page: 1,
+        display_rank: displayRank,
+        ...(searchTerm ? { search: searchTerm } : { sort: "image_count_desc", page: "1", limit: "12" }),
       }).toString(),
     });
-  };
+  }
 
-  const searchHelpPopover = (
-    <Popover
-      id="popover-search-help"
-      className="shadow border-success border-opacity-25 rounded-4"
-      style={{ maxWidth: "380px" }}
-    >
-      <Popover.Header
-        as="h3"
-        className="bg-success bg-opacity-10 text-success fw-bold border-bottom-0 rounded-top-4 py-2.5"
-        style={{ fontSize: "0.92rem" }}
-      >
-        💡 Hướng dẫn tra cứu & tìm kiếm nhanh
-      </Popover.Header>
-      <Popover.Body className="text-muted small lh-base p-3">
-        <div className="mb-2.5">
-          <b
-            className="text-success d-block mb-1"
-            style={{ fontSize: "0.85rem" }}
-          >
-            1. Phạm vi ô tìm kiếm tự do:
-          </b>
-          Thanh tìm kiếm tập trung nhận diện nhanh các chuỗi dữ liệu định danh
-          tĩnh bao gồm: <b>Mã hệ thống nội bộ</b> (VD: <code>SPC-0012</code>,{" "}
-          <code>VAR-0001</code>), <b>Danh pháp khoa học Latin</b>,{" "}
-          <b>Danh pháp gốc (Canonical name)</b> không chứa tên tác giả, hoặc{" "}
-          <b>Tên thường gọi</b> đa ngôn ngữ.
-        </div>
-
-        <div className="mb-2.5">
-          <b
-            className="text-success d-block mb-1"
-            style={{ fontSize: "0.85rem" }}
-          >
-            2. Luồng tra cứu cấp bậc phân loại:
-          </b>
-          Hệ thống hỗ trợ quét dữ liệu tự động theo cấu trúc phân cấp từ Ngành
-          đến Biến thể. Bạn có thể truy cập nhanh vào từng cây thư mục này bằng
-          cách cấu hình thanh tìm kiếm hoặc thông qua danh mục thả xuống từ menu{" "}
-          <b>"Thư viện Thực vật"</b> ở ngay bên cạnh.
-        </div>
-
-        <div className="mb-2.5">
-          <b
-            className="text-success d-block mb-1"
-            style={{ fontSize: "0.85rem" }}
-          >
-            3. Gợi ý tra cứu phổ thông:
-          </b>
-          Người dùng phổ thông tìm kiếm loài cây dân dã, cây trồng nông nghiệp
-          hoặc thảo dược nên ưu tiên định hướng quét trong danh mục{" "}
-          <b>Loài (Species)</b> hoặc <b>Biến thể (Variety)</b> để đạt kết quả
-          hiển thị tối ưu nhất.
-        </div>
-
-        <div className="mb-0">
-          <b
-            className="text-warning d-block mb-1"
-            style={{ fontSize: "0.85rem" }}
-          >
-            4. Tìm kiếm nâng cao bằng mô tả hình thái:
-          </b>
-          Trường hợp bạn không biết tên cây và muốn tìm kiếm tự do dựa trên mô
-          tả cơ quan sinh học (mép lá, vỏ thân, màu sắc hoa, công dụng dược lý),
-          vui lòng di chuyển vào trang thư viện và sử dụng <b>Sidebar Bộ lọc</b>{" "}
-          chuyên biệt.
-        </div>
-      </Popover.Body>
-    </Popover>
-  );
-
-  // Kiểm tra active trạng thái sáng đèn cho Dropdown Thư viện thực vật
-  const isLibraryActive =
-    location.pathname === "/varieties" || location.pathname === "/taxonomy";
+  function submit(event) {
+    event.preventDefault();
+    const keyword = search.trim();
+    if (!keyword) {
+      setInvalid(true);
+      input.current?.focus();
+      return;
+    }
+    openLibrary(rank, keyword);
+  }
 
   return (
-    <>
-      <Navbar bg="white" expand="lg" expanded={expanded} onToggle={setExpanded} className="guest-navbar shadow-sm py-2 sticky-top">
-        <Container fluid className="px-3 px-xl-5">
-          {/* 1. LOGO TRANG CHỦ */}
-          <Navbar.Brand
-            as={Link}
-            to="/"
-            onClick={() => setExpanded(false)}
-            className="d-flex align-items-center text-success fw-bolder fs-4 me-4"
-          >
-            <FaLeaf className="me-2" /> PlantDB
-          </Navbar.Brand>
-
-          <Navbar.Toggle aria-controls="basic-navbar-nav" label="Mở hoặc đóng điều hướng" />
-
-          <Navbar.Collapse id="basic-navbar-nav">
-            {/* 2. CÁC LIÊN KẾT ĐIỀU HƯỚNG CHÍNH */}
-            <Nav className="gap-1 gap-lg-2 my-3 my-lg-0 align-items-lg-center">
-              <Nav.Link
-                as={NavLink}
-                to="/"
-                className="fw-medium d-flex align-items-center rounded px-3 py-2 transition-all nav-item-custom"
-                end
-                onClick={() => setExpanded(false)}
-                title="Trang chủ"
-              >
-                <FaHome className="me-2 opacity-75" /> Trang chủ
-              </Nav.Link>
-
-              {/* DROPDOWN MENU KÈM BỘ LỌC ĐỘ TRỄ HOVER & PHÂN TÁCH LINK RIÊNG BIỆT */}
-              <NavDropdown
-                title={
-                  <span className="d-flex align-items-center">
-                    <FaBookOpen className="me-2 opacity-75" /> Thư viện Thực vật{" "}
-                  </span>
-                }
-                id="library-botanical-dropdown"
-                className={`fw-medium rounded nav-dropdown-custom ${isLibraryActive ? "active-dropdown" : ""}`}
-              >
-                {/* Phân nhóm Đơn vị dưới loài & Loài */}
-                <div
-                  className="dropdown-menu-header small text-muted px-3 py-1 fw-bold text-uppercase border-bottom bg-light bg-opacity-50"
-                  style={{ fontSize: "0.65rem", letterSpacing: "0.5px" }}
-                >
-                  Đơn vị mẫu vật & Cấp loài
-                </div>
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("variety")}
-                >
-                  🌱 Danh mục Biến thể / Giống cây (Variety)
-                  <span className="badge bg-success ms-2">⭐</span>
-                </NavDropdown.Item>
-
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("species")}
-                >
-                  🌿 Danh mục Loài thực vật (Species)
-                  <span className="badge bg-success ms-2">⭐</span>
-                </NavDropdown.Item>
-
-                {/* Phân nhóm Hệ thống phân loại học học nâng cao */}
-                <div
-                  className="dropdown-menu-header small text-muted px-3 py-1 fw-bold text-uppercase border-top border-bottom bg-light bg-opacity-50"
-                  style={{ fontSize: "0.65rem", letterSpacing: "0.5px" }}
-                >
-                  Hệ thống phân loại học học nâng cao
-                </div>
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("genus")}
-                >
-                  🍀 Danh mục Chi thực vật{" "}
-                  <small className="text-muted fst-italic ms-1">(Genus)</small>
-                </NavDropdown.Item>
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("family")}
-                >
-                  🌴 Danh mục Họ thực vật{" "}
-                  <small className="text-muted fst-italic ms-1">(Family)</small>
-                </NavDropdown.Item>
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("order")}
-                >
-                  🍁 Danh mục Bộ thực vật{" "}
-                  <small className="text-muted fst-italic ms-1">(Order)</small>
-                </NavDropdown.Item>
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("class")}
-                >
-                  🌾 Danh mục Lớp thực vật{" "}
-                  <small className="text-muted fst-italic ms-1">(Class)</small>
-                </NavDropdown.Item>
-                <NavDropdown.Item
-                  onClick={() => handleDropdownNavigate("phylum")}
-                >
-                  🍂 Danh mục Ngành thực vật{" "}
-                  <small className="text-muted fst-italic ms-1">(Phylum)</small>
-                </NavDropdown.Item>
-              </NavDropdown>
-
-              {/* <Nav.Link 
-                            as={NavLink} 
-                            to="/taxonomy-explorer" 
-                            className="fw-medium d-flex align-items-center rounded px-3 py-2 transition-all nav-item-custom"
-                        >
-                            <FaProjectDiagram className="me-2 opacity-75" /> Sơ đồ Phân loại
-                        </Nav.Link> */}
-            </Nav>
-
-            {/* 3. THANH TÌM KIẾM TRA CỨU NHANH NHỎ GỌN */}
-            {!isHomePage && (
-              <Form
-                className="d-flex flex-grow-1 mx-lg-4 my-2 my-lg-0 align-items-center position-relative"
-                style={{ maxWidth: "520px" }}
-                onSubmit={handleSearchSubmit}
-              >
-                {/* 🌟 ĐƯA BẢO VỆ OVERFLOW VÀO INPUTGROUP ĐỂ ĐỒNG BỘ NỀN PILL CHUẨN */}
-                <InputGroup className="guest-navbar-search flex-grow-1 shadow-sm rounded-pill bg-light border border-success border-opacity-25 overflow-hidden">
-                  {/* 🌟 BƯỚC 1: Di chuyển Form.Select VÀO TRONG này, thu gọn chiều rộng vừa vặn */}
-                  <Form.Select
-                    aria-label="Cấp phân loại"
-                    value={searchRank}
-                    onChange={(e) => setSearchRank(e.target.value)}
-                    className="border-0 shadow-none fw-bold text-success bg-transparent pe-0 cursor-pointer font-sans"
-                    style={{
-                      width: "130px",
-                      flex: "0 0 auto",
-                      fontSize: "0.85rem",
-                      paddingLeft: "12px",
-                    }}
-                  >
-                    <option value="phylum">Ngành (Phylum)</option>
-                    <option value="class">Lớp (Class)</option>
-                    <option value="order">Bộ (Order)</option>
-                    <option value="family">Họ (Family)</option>
-                    <option value="genus">Chi (Genus)</option>
-                    <option value="species">Loài (Species)</option>
-                    <option value="variety">Biến thể (Variety)</option>
-                  </Form.Select>
-
-                  {/* 🌟 BƯỚC 2: Thêm thanh chia dọc tối giản (Gặp trong ảnh 1) tạo khoảng cách nhẹ với ô nhập */}
-                  {/* <div className="vr my-2 bg-secondary bg-opacity-25" style={{ width: '1px' }}></div> */}
-
-                  {/* Ô nhập văn bản kế thừa khoảng cách đệm hoàn hảo */}
-                  <Form.Control
-                    type="search"
-                    aria-label="Tên cây hoặc danh pháp"
-                    placeholder="Tên cây hoặc danh pháp"
-                    className="border-0 bg-transparent py-2 focus-ring-0 small font-sans"
-                    style={{ fontSize: "0.88rem", paddingLeft: "0px" }} // Khoảng cách cách vạch ngăn 12px
-                    value={searchValue}
-                    onChange={(e) => setSearchValue(e.target.value)}
-                  />
-
-                  <Button
-                    variant="light"
-                    aria-label="Tìm bằng ảnh"
-                    className=" border-success border-opacity-g-transparent text-muted px-2.5 transition-all"
-                    onClick={async () => {
-                      const { default: Swal } = await import("sweetalert2");
-                      Swal.fire({
-                        toast: true,
-                        position: "top-end",
-                        icon: "info",
-                        title:
-                          "Tính năng nhận diện bằng hình ảnh đang phát triển",
-                        showConfirmButton: false,
-                        timer: 3500,
-                        timerProgressBar: true,
-                      });
-                    }}
-                  >
-                    <FaCamera size={14} />
-                  </Button>
-                  <Button
-                    type="submit"
-                    aria-label="Tìm kiếm"
-                    variant="success"
-                    className="rounded-end-pill px-3.5 border-0 d-flex align-items-center justify-content-center"
-                  >
-                    <FaSearch size={13} />
-                  </Button>
-                </InputGroup>
-
-                <OverlayTrigger
-                  trigger={["hover", "focus"]}
-                  placement="bottom"
-                  overlay={searchHelpPopover}
-                >
-                  <div className="ms-2 cursor-pointer text-muted hover-text-success transition-all d-none d-sm-block">
-                    <FaInfoCircle size={17} />
-                  </div>
-                </OverlayTrigger>
-              </Form>
-            )}
-
-            {/* 4. KHU VỰC ĐIỀU HƯỚNG QUẢN TRỊ (ADMIN) */}
-            {/* <Nav className="ms-lg-auto mt-3 mt-lg-0 align-items-center">
-                        <Nav.Link 
-                            onClick={() => navigate('/login')}
-                            className="text-muted d-flex align-items-center px-3 py-2 rounded admin-btn-custom"
-                            title="Đăng nhập quản trị"
-                        >
-                            <FaUserShield size={18} />
-                            <span className="ms-2 d-lg-none fw-medium">Đăng nhập Admin</span>
-                        </Nav.Link>
-                    </Nav>  */}
-          </Navbar.Collapse>
-        </Container>
-
-        <style>{`
-                .focus-ring-0:focus {
-                    box-shadow: none !important;
-                    border-color: rgba(25, 135, 84, 0.25) !important;
-                    background-color: #fff !important;
-                }
-                
-                .nav-item-custom { color: #495057 !important; }
-                .nav-item-custom:hover, .nav-dropdown-custom:hover > a { background-color: #f8f9fa; color: #198754 !important; }
-                .nav-item-custom.active { background-color: rgba(25, 135, 84, 0.1); color: #198754 !important; font-weight: 600 !important; }
-                
-                /* Định hình cấu trúc CSS mở rộng cho Dropdown Menu */
-                .nav-dropdown-custom > a {
-                    padding: 8px 16px !important;
-                    color: #495057 !important;
-                    display: flex;
-                    align-items: center;
-                    transition: all 0.2s;
-                }
-                .active-dropdown > a, .nav-dropdown-custom.show > a {
-                    background-color: rgba(25, 135, 84, 0.1) !important;
-                    color: #198754 !important;
-                    font-weight: 600 !important;
-                }
-                .nav-dropdown-custom .dropdown-menu {
-                    border: 0 !important;
-                    box-shadow: 0 10px 35px rgba(0,0,0,0.08) !important;
-                    border-radius: 14px !important;
-                    padding: 6px 0 !important;
-                    margin-top: 2px !important;
-                    border-top: 6px solid transparent !important; /* Vùng đệm vô hình giữ chuột liên tục */
-                    overflow: hidden;
-                    animation: navDropdownFadeIn 0.2s ease-in-out;
-                }
-                .nav-dropdown-custom .dropdown-item {
-                    padding: 9.5px 22px !important;
-                    font-size: 0.88rem !important;
-                    color: #4a5568 !important;
-                    font-weight: 500;
-                    transition: all 0.15s ease-in-out;
-                }
-                .nav-dropdown-custom .dropdown-item:hover {
-                    background-color: rgba(25, 135, 84, 0.08) !important;
-                    color: #198754 !important;
-                    padding-left: 26px !important; /* Dịch chuyển nhẹ sang phải tạo cảm giác phản hồi mượt */
-                }
-
-
-                .admin-btn-custom:hover { color: #198754 !important; background-color: #f8f9fa; }
-                .hover-text-success:hover { color: #198754 !important; }
-                .cursor-pointer { cursor: pointer; }
-                .transition-all { transition: all 0.2s ease-in-out; }
-
-                @keyframes navDropdownFadeIn {
-                    from { opacity: 0; transform: translateY(4px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-            `}</style>
-      </Navbar>
-
-    </>
+    <Navbar bg="white" expand="lg" expanded={expanded} onToggle={setExpanded}
+      className="guest-navbar shadow-sm py-2 sticky-top">
+      <Container fluid className="px-3 px-xl-5">
+        <Navbar.Brand as={Link} to="/" onClick={() => setExpanded(false)}
+          className="d-flex align-items-center text-success fw-bold me-auto me-lg-4">
+          <FaLeaf className="me-2" /> PlantDB
+        </Navbar.Brand>
+        <div className="d-flex align-items-center gap-2 order-lg-last">
+          <Button type="button" variant="outline-success" size="sm" className="guest-language"
+            lang={language === "vi" ? "en" : "vi"}
+            onClick={() => setLanguage(language === "vi" ? "en" : "vi")}>
+            {language === "vi" ? "English" : "Tiếng Việt"}
+          </Button>
+          <Navbar.Toggle aria-controls="basic-navbar-nav" label={t("Mở hoặc đóng điều hướng")} />
+        </div>
+        <Navbar.Collapse id="basic-navbar-nav">
+          <Nav className="gap-1 my-2 my-lg-0 align-items-lg-center">
+            <Nav.Link as={NavLink} to="/" end onClick={() => setExpanded(false)}>
+              <FaHome className="me-2 opacity-75" />{t("Trang chủ")}
+            </Nav.Link>
+            <NavDropdown id="library-botanical-dropdown"
+              active={pathname.startsWith("/taxonomy") || pathname.startsWith("/varieties")}
+              title={<><FaBookOpen className="me-2 opacity-75" />{t("Thư viện Thực vật")}</>}>
+              {ranks.map(([value, label]) => (
+                <NavDropdown.Item key={value} onClick={() => openLibrary(value)}>{t(label)}</NavDropdown.Item>
+              ))}
+              <NavDropdown.Divider />
+              <NavDropdown.Item as={Link} to="/taxonomy-explorer" onClick={() => setExpanded(false)}>
+                {t("Sơ đồ phân loại")}
+              </NavDropdown.Item>
+            </NavDropdown>
+          </Nav>
+          {pathname !== "/" && (
+            <Form noValidate role="search" onSubmit={submit} className="guest-quick-search mx-lg-3 my-2 my-lg-0">
+              <InputGroup className="guest-navbar-search">
+                <Form.Select value={rank} aria-label={t("Cấp phân loại")} onChange={(event) => setRank(event.target.value)}>
+                  {ranks.map(([value, label]) => (
+                    <option key={value} value={value}>{t(label)}</option>
+                  ))}
+                </Form.Select>
+                <Form.Control ref={input} type="search" value={search} maxLength={120} required
+                  aria-label={t("Tên cây hoặc danh pháp")} placeholder={t("Tên cây, danh pháp hoặc mã")}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? "nav-search-error" : undefined}
+                  isInvalid={invalid}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setInvalid(false);
+                  }}
+                />
+                <Button type="submit" variant="success" aria-label={t("Tìm kiếm")}>
+                  <FaSearch aria-hidden="true" />
+                </Button>
+              </InputGroup>
+              {invalid && <div id="nav-search-error" className="text-danger small mt-1" role="alert">
+                {t("Nhập tên cây, danh pháp hoặc mã để tìm kiếm.")}
+              </div>}
+            </Form>
+          )}
+        </Navbar.Collapse>
+      </Container>
+    </Navbar>
   );
-};
-
-export default GuestNavbar;
+}

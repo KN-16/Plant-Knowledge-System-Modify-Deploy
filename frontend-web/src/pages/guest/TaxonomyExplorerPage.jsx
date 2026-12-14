@@ -1,5 +1,7 @@
+import { useLocale } from "../../i18n/useLocale";
+import useBotanicalTerms from "../../i18n/useBotanicalTerms";
 import PublicLoading from "../../components/common/PublicLoading";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Container,
   Row,
@@ -23,6 +25,7 @@ import TaxonomyTreeView from "../../components/common/TaxonomyTreeView";
 import { Helmet } from "react-helmet-async";
 
 const TaxonomyExplorerPage = () => {
+  const { t } = useLocale();
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
@@ -48,28 +51,30 @@ const TaxonomyExplorerPage = () => {
   const [treeData, setTreeData] = useState(null);
   const [orphanData, setOrphanData] = useState(null);
   const [isFetching, setIsFetching] = useState(false);
-  const [uiMapping, setUIMapping] = useState({});
+  const [fetchError, setFetchError] = useState(false);
+  const request = useRef(null);
+
+  useEffect(() => () => request.current?.abort(), []);
+  const [rawTerms, setUIMapping] = useState({});
+  const uiMapping = useBotanicalTerms(rawTerms);
   const [initialLoading, setInitialLoading] = useState(true);
 
   // Xác định Node sâu nhất làm điểm nhấn Highlight đồ họa cây
   const [focusedNode, setFocusedNode] = useState({ level: null, id: null });
 
   useEffect(() => {
-    const initMetadata = async () => {
-      try {
-        const uiMappingData = await publicService.getUIEnumMapping();
-        setUIMapping(uiMappingData);
-
-        const response =
-          await publicService.getTaxonomyTreeSmartSelectOptions();
-        setSmartSelectOptions(response);
-      } catch (error) {
-        console.error("Lỗi khởi tạo danh mục trang sơ đồ:", error);
-      } finally {
-        setInitialLoading(false);
-      }
-    };
-    initMetadata();
+    let current = true;
+    publicService.getUIEnumMapping().then((mapping) => {
+      if (current) setUIMapping(mapping);
+    }).catch(() => {});
+    publicService.getTaxonomyTreeSmartSelectOptions().then((data) => {
+      if (current) setSmartSelectOptions(data);
+    }).catch(() => {
+      if (current) setFetchError(true);
+    }).finally(() => {
+      if (current) setInitialLoading(false);
+    });
+    return () => { current = false; };
   }, []);
 
   // ────────────────────────────────────────────────────────────────────────
@@ -121,7 +126,7 @@ const TaxonomyExplorerPage = () => {
           ? smartSelectOptions.genus.filter(
               (g) => g.order_id === order_option.value,
             )
-          : smartSelectOptions.class_option
+          : class_option
             ? smartSelectOptions.genus.filter(
                 (g) => g.class_id === class_option.value,
               )
@@ -139,6 +144,9 @@ const TaxonomyExplorerPage = () => {
   }, [filters, smartSelectOptions]);
 
   const handleFilterReset = () => {
+    request.current?.abort();
+    setIsFetching(false);
+    setFetchError(false);
     setFilters({
       phylum_option: null,
       class_option: null,
@@ -153,7 +161,11 @@ const TaxonomyExplorerPage = () => {
   };
 
   const handleExtractTree = async () => {
+    request.current?.abort();
+    const current = new AbortController();
+    request.current = current;
     setIsFetching(true);
+    setFetchError(false);
     try {
       const params = {};
       let nodeLevel = null;
@@ -187,14 +199,15 @@ const TaxonomyExplorerPage = () => {
       }
 
       setFocusedNode({ level: nodeLevel, id: nodeId });
-      const response = await publicService.getTaxonomyTree(params);
+      const response = await publicService.getTaxonomyTree(params, current.signal);
+      if (current.signal.aborted) return;
 
       setTreeData(response.tree);
       setOrphanData(response.orphans);
-    } catch (error) {
-      console.error("Lỗi kết xuất bản đồ phả hệ:", error);
+    } catch {
+      if (!current.signal.aborted) setFetchError(true);
     } finally {
-      setIsFetching(false);
+      if (!current.signal.aborted) setIsFetching(false);
     }
   };
 
@@ -208,12 +221,12 @@ const TaxonomyExplorerPage = () => {
     !filters.species_option;
 
   if (initialLoading)
-    return <PublicLoading label="Đang tải sơ đồ…" className="public-loading-page" data-guest-route-loading />;
+    return <PublicLoading label={t("Đang tải sơ đồ…")} className="public-loading-page" data-guest-route-loading />;
 
   return (
     <div className="bg-light min-vh-100 py-4 font-sans">
       <Helmet>
-        <title>PlantDB | Đồ họa sơ đồ phân loại</title>
+        <title>{t("PlantDB | Đồ họa sơ đồ phân loại")}</title>
         <meta
           name="description"
           content="Hệ thống trực quan hóa cây phân loại thực vật đa cấp từ Ngành đến Biến thể loài."
@@ -222,14 +235,8 @@ const TaxonomyExplorerPage = () => {
       <Container fluid className="px-3 px-xl-5">
         <div className="text-center mb-4">
           <h2 className="fw-bolder text-success d-flex align-items-center justify-content-center">
-            <FaProjectDiagram className="me-3" /> Sơ Đồ Phả Hệ Phân Loại Học
-            Thực Vật
-          </h2>
-          <p className="text-muted mx-auto mb-0" style={{ maxWidth: "750px" }}>
-            Hệ thống tự động biên dịch, đồng bộ hình ảnh tư liệu chuẩn hóa và
-            tái lập bản đồ quan hệ huyết thống thực vật từ tầng cao Ngành xuống
-            từng dạng Biến thể nội loài.
-          </p>
+            <FaProjectDiagram className="me-3" /> {t("Sơ Đồ Phả Hệ Phân Loại Học Thực Vật")}</h2>
+          <p className="text-muted mx-auto mb-0" style={{ maxWidth: "750px" }}>{t("Hệ thống tự động biên dịch, đồng bộ hình ảnh tư liệu chuẩn hóa và tái lập bản đồ quan hệ huyết thống thực vật từ tầng cao Ngành xuống từng dạng Biến thể nội loài.")}</p>
         </div>
 
         <Row className="g-4">
@@ -241,9 +248,7 @@ const TaxonomyExplorerPage = () => {
             >
               <Card.Body className="p-3">
                 <div className="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                  <h6 className="fw-bold mb-0 text-dark">
-                    Khoanh vùng trích xuất
-                  </h6>
+                  <h6 className="fw-bold mb-0 text-dark">{t("Khoanh vùng trích xuất")}</h6>
                   <Button
                     variant="outline-danger"
                     size="sm"
@@ -251,17 +256,14 @@ const TaxonomyExplorerPage = () => {
                     onClick={handleFilterReset}
                     style={{ fontSize: "0.75rem" }}
                   >
-                    <FaRedo size={10} className="me-1" /> Làm mới
-                  </Button>
+                    <FaRedo size={10} className="me-1" /> {t("Làm mới")}</Button>
                 </div>
 
                 <div className="d-flex flex-column gap-2.5">
                   <Form.Group>
-                    <Form.Label className="small fw-bolder text-muted mb-1">
-                      1. Ngành Thực vật (Phylum)
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-muted mb-1">{t("1. Ngành Thực vật (Phylum)")}</Form.Label>
                     <SmartSelect
-                      placeholder="Tất cả Ngành..."
+                      placeholder={t("Tất cả Ngành...")}
                       options={smartSelectOptions.phylum}
                       value={filters.phylum_option}
                       isNewable={false}
@@ -281,11 +283,9 @@ const TaxonomyExplorerPage = () => {
                   </Form.Group>
 
                   <Form.Group>
-                    <Form.Label className="small fw-bolder text-muted mb-1">
-                      2. Lớp Thực vật (Class)
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-muted mb-1">{t("2. Lớp Thực vật (Class)")}</Form.Label>
                     <SmartSelect
-                      placeholder="Chọn Lớp..."
+                      placeholder={t("Chọn Lớp...")}
                       options={filteredOptions.class}
                       value={filters.class_option}
                       isNewable={false}
@@ -312,11 +312,9 @@ const TaxonomyExplorerPage = () => {
                   </Form.Group>
 
                   <Form.Group>
-                    <Form.Label className="small fw-bolder text-muted mb-1">
-                      3. Bộ Thực vật (Order)
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-muted mb-1">{t("3. Bộ Thực vật (Order)")}</Form.Label>
                     <SmartSelect
-                      placeholder="Chọn Bộ..."
+                      placeholder={t("Chọn Bộ...")}
                       options={filteredOptions.order}
                       value={filters.order_option}
                       isNewable={false}
@@ -347,11 +345,9 @@ const TaxonomyExplorerPage = () => {
                   </Form.Group>
 
                   <Form.Group>
-                    <Form.Label className="small fw-bolder text-muted mb-1">
-                      4. Họ Thực vật (Family)
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-muted mb-1">{t("4. Họ Thực vật (Family)")}</Form.Label>
                     <SmartSelect
-                      placeholder="Chọn Họ..."
+                      placeholder={t("Chọn Họ...")}
                       options={filteredOptions.family}
                       value={filters.family_option}
                       isNewable={false}
@@ -385,11 +381,9 @@ const TaxonomyExplorerPage = () => {
                   </Form.Group>
 
                   <Form.Group>
-                    <Form.Label className="small fw-bolder text-muted mb-1">
-                      5. Chi Thực vật (Genus)
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-muted mb-1">{t("5. Chi Thực vật (Genus)")}</Form.Label>
                     <SmartSelect
-                      placeholder="Chọn Chi..."
+                      placeholder={t("Chọn Chi...")}
                       options={filteredOptions.genus}
                       value={filters.genus_option}
                       isNewable={false}
@@ -426,11 +420,9 @@ const TaxonomyExplorerPage = () => {
                   </Form.Group>
 
                   <Form.Group className="mb-2">
-                    <Form.Label className="small fw-bolder text-muted mb-1">
-                      6. Loài Thực vật (Species)
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-muted mb-1">{t("6. Loài Thực vật (Species)")}</Form.Label>
                     <SmartSelect
-                      placeholder="Chọn Loài..."
+                      placeholder={t("Chọn Loài...")}
                       options={filteredOptions.species}
                       value={filters.species_option}
                       isNewable={false}
@@ -484,10 +476,7 @@ const TaxonomyExplorerPage = () => {
                       size={13}
                     />
                     <div style={{ fontSize: "0.78rem", lineHeight: "1.35" }}>
-                      <strong>Lưu ý hiệu năng:</strong> Bạn đang không giới hạn
-                      vùng lọc. Việc hiển thị toàn bộ cây dữ liệu hệ thống có
-                      thể gây trễ hiển thị cục bộ trên trình duyệt. Khuyên dùng
-                      chọn tối thiểu một <b>Họ</b> hoặc <b>Bộ</b>.
+                      <strong>{t("Lưu ý hiệu năng:")}</strong> {t("Bạn đang không giới hạn vùng lọc. Việc hiển thị toàn bộ cây dữ liệu hệ thống có thể gây trễ hiển thị cục bộ trên trình duyệt. Khuyên dùng chọn tối thiểu một")} <b>{t("Họ")}</b> {t("hoặc")} <b>{t("Bộ")}</b>.
                     </div>
                   </Alert>
                 )}
@@ -502,18 +491,17 @@ const TaxonomyExplorerPage = () => {
                     <Spinner size="sm" className="me-2" />
                   ) : (
                     <FaSearch className="me-2" />
-                  )}{" "}
-                  Trích xuất Sơ đồ Cây
-                </Button>
+                  )}{" "}{t("Trích xuất Sơ đồ Cây")}</Button>
               </Card.Body>
             </Card>
           </Col>
 
           <Col lg={8} xl={9}>
+              {fetchError && <Alert variant="warning" role="alert">{t("Tải sơ đồ thất bại. Vui lòng thử lại.")}</Alert>}
             {/* VÙNG THỂ HIỆN ĐỒ HỌA CÂY PHẢ HỆ */}
             {treeData ? (
               <div className="animation-fade-in">
-                <TaxonomyTreeView
+                <TaxonomyTreeView key={focusedNode.level + ':' + focusedNode.id}
                   treeData={treeData}
                   orphanData={orphanData}
                   focusedLevel={focusedNode.level}
@@ -531,17 +519,11 @@ const TaxonomyExplorerPage = () => {
                   >
                     <FaInfoCircle className="text-success" size={24} />
                   </div>
-                  <h5 className="fw-bold text-dark mb-2">
-                    Hệ thống sẵn sàng trích xuất
-                  </h5>
+                  <h5 className="fw-bold text-dark mb-2">{t("Hệ thống sẵn sàng trích xuất")}</h5>
                   <p
                     className="text-muted small mx-auto mb-0"
                     style={{ maxWidth: "480px" }}
-                  >
-                    Thiết lập cấu trúc khoanh vùng phả hệ thực vật mong muốn ở
-                    bảng điều khiển bên trái, sau đó nhấn nút "Trích xuất Sơ đồ
-                    Cây" để khởi dựng giao diện phả hệ.
-                  </p>
+                  >{t("Thiết lập cấu trúc khoanh vùng phả hệ thực vật mong muốn ở bảng điều khiển bên trái, sau đó nhấn nút \"Trích xuất Sơ đồ Cây\" để khởi dựng giao diện phả hệ.")}</p>
                 </Card.Body>
               </Card>
             )}

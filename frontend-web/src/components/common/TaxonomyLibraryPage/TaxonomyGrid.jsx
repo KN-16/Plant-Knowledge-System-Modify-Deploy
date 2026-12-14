@@ -1,3 +1,6 @@
+import { resolvePublicImage } from "../imagePreview";
+import { maxComparedPlants } from "../../../hooks/usePlantComparison";
+import { useLocale } from "../../../i18n/useLocale";
 // export default SpeciesGrid;
 import PublicImage from "../PublicImage";
 import React from "react";
@@ -16,6 +19,7 @@ const TaxonomyGrid = ({
   species_type,
   variant_type,
 }) => {
+  const { t, commonName } = useLocale();
   if (loading)
     return (
       <div className="d-flex justify-content-center py-5 mt-5">
@@ -26,10 +30,8 @@ const TaxonomyGrid = ({
   if (!data || data.length === 0)
     return (
       <div className="text-center py-5 bg-white rounded-4 shadow-sm text-muted mt-3 border border-light">
-        <h5 className="fw-bold mb-2">Không tìm thấy dữ liệu</h5>
-        <p className="mb-0">
-          Hãy thử thay đổi từ khóa hoặc điều chỉnh lại bộ lọc phân tầng.
-        </p>
+        <h5 className="fw-bold mb-2">{t("Không tìm thấy dữ liệu")}</h5>
+        <p className="mb-0">{t("Hãy thử thay đổi từ khóa hoặc điều chỉnh lại bộ lọc phân tầng.")}</p>
       </div>
     );
 
@@ -39,19 +41,19 @@ const TaxonomyGrid = ({
 
   // Bản dịch nhãn cho Huy hiệu góc trái trên ảnh
   const rankLabels = {
-    phylum: "Ngành",
-    class: "Lớp",
-    order: "Bộ",
-    family: "Họ",
-    genus: "Chi",
-    species: ["all", "Species"].includes(species_type) ? "Loài" : "Phân loài",
+    phylum: t("Ngành"),
+    class: t("Lớp"),
+    order: t("Bộ"),
+    family: t("Họ"),
+    genus: t("Chi"),
+    species: ["all", "Species"].includes(species_type) ? t("Loài") : t("Phân loài"),
     variety: ["all", "Variety"].includes(variant_type)
-      ? "Thứ"
+      ? t("Thứ")
       : variant_type === "Forma"
-        ? "Dạng"
+        ? t("Dạng")
         : variant_type === "Phenotype"
-          ? "Kiểu hình"
-          : "Giống trồng",
+          ? t("Kiểu hình")
+          : t("Giống trồng"),
   };
   return (
     <Row className={`g-3 g-md-4 ${rowClasses}`}>
@@ -64,11 +66,7 @@ const TaxonomyGrid = ({
         // Kiểm tra trạng thái đã chọn dựa trên ID động chuẩn xác
         const isSelected = compareList.some((i) => i[idKey] === plantId);
         // Logic xử lý ảnh đại diện cover
-        const imgUrl = plant.thumbnail
-          ? plant.is_external_image
-            ? plant.thumbnail
-            : `${backendUrl}${plant.thumbnail}`
-          : "/default-plant.png";
+        const imgUrl = resolvePublicImage(plant.thumbnail, backendUrl);
 
         const imageCount = plant.image_count || 0;
         const digitizedCount = plant.digitized_image_count || 0;
@@ -97,7 +95,7 @@ const TaxonomyGrid = ({
                   bg="success"
                   className="position-absolute top-0 start-0 m-2 px-2.5 py-1.5 shadow-sm border border-light border-opacity-25 rounded-3 fw-bold"
                 >
-                  {rankLabels[currentRank] || "Mẫu vật"}
+                  {rankLabels[currentRank] || t("Mẫu vật")}
                 </Badge>
 
                 {/* CỤM HUY HIỆU ĐẾM SỐ LƯỢNG ẢNH (GÓC PHẢI TRÊN CÙNG) */}
@@ -117,7 +115,7 @@ const TaxonomyGrid = ({
                       className="text-dark d-flex align-items-center py-1 px-1.5 shadow-sm border border-white border-opacity-50 fw-bolder"
                       style={{ fontSize: "0.7rem" }}
                     >
-                      <FaFingerprint className="me-1 text-danger" /> Số hóa ảnh:{" "}
+                      <FaFingerprint className="me-1 text-danger" /> {t("Số hóa ảnh:")}{" "}
                       {digitizedCount}
                     </Badge>
                   }
@@ -157,7 +155,7 @@ const TaxonomyGrid = ({
                     className="text-truncate fw-medium mt-0.5 text-white-50"
                     style={{ fontSize: "0.95rem" }}
                   >
-                    {plant.common_name || "Chưa cập nhật tên phổ thông"}
+                    {commonName(plant)}
                   </div>
 
                   {/* TÊN 3: Danh pháp gốc chuẩn hóa Canonical Name (Không prefix "Gốc:") */}
@@ -174,7 +172,7 @@ const TaxonomyGrid = ({
               <Card.Body className="bg-white d-flex justify-content-between align-items-center py-2 px-3 border-top border-light">
                 <div className="text-muted small d-flex align-items-center gap-3">
                   <span
-                    title="Lượt xem"
+                    title={t("Lượt xem")}
                     className="d-flex align-items-center fw-medium"
                   >
                     <FaEye className="me-1 text-secondary opacity-75" />{" "}
@@ -183,6 +181,8 @@ const TaxonomyGrid = ({
                 </div>
 
                 <Button
+                    disabled={!isSelected && compareList.length >= maxComparedPlants}
+                    title={!isSelected && compareList.length >= maxComparedPlants ? t("Tối đa {0} mục so sánh.", [maxComparedPlants]) : undefined}
                   variant={isSelected ? "success" : "outline-success"}
                   size="sm"
                   className="public-card-compare position-relative z-2 rounded-pill px-3 fw-bold d-flex align-items-center transition-all"
@@ -192,7 +192,7 @@ const TaxonomyGrid = ({
                 >
                   {isSelected ? <FaCheck className="me-1" /> : "+"}
                   <span className="ms-1">
-                    {isSelected ? "Đã chọn" : "So sánh"}
+                    {isSelected ? t("Đã chọn") : t("So sánh")}
                   </span>
                 </Button>
               </Card.Body>

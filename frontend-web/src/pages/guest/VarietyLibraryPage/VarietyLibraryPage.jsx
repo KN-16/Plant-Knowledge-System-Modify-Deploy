@@ -1,3 +1,5 @@
+import { useLocale } from "../../../i18n/useLocale";
+import useBotanicalTerms from "../../../i18n/useBotanicalTerms";
 // VarietyLibraryPage.jsx
 import React, { useState, useEffect } from "react";
 import {
@@ -5,7 +7,6 @@ import {
   Row,
   Col,
   Button,
-  Pagination,
   Form,
 } from "react-bootstrap";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -15,6 +16,8 @@ import Swal from "sweetalert2";
 import publicService from "../../../services/publicService";
 import "./VarietyLibraryPage.css";
 
+import PublicPagination from "../../../components/common/PublicPagination";
+import usePlantComparison, { maxComparedPlants } from "../../../hooks/usePlantComparison";
 import PublicLoading from "../../../components/common/PublicLoading";
 import LibraryResults from "../../../components/common/LibraryResults";
 import useLibraryPage from "../../../hooks/useLibraryPage";
@@ -24,16 +27,18 @@ import VarietyGrid from "../../../components/common/VarietyLibraryPage/VarietyGr
 import CompareModal from "../../../components/modal/ModalForm/CompareModal";
 
 const VarietyLibraryPage = () => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
   const { data, pagination, loading, error, retry } = useLibraryPage(searchParams, publicService.getVarietiesList);
-  const [isFetchFilterOptions, setIsFetchFilterOptions] = useState(false);
+  const [isFetchFilterOptions, setIsFetchFilterOptions] = useState(true);
 
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
-  const [uiMapping, setUiMapping] = useState({});
+  const [rawTerms, setUiMapping] = useState({});
+  const uiMapping = useBotanicalTerms(rawTerms);
 
   const [SmartSelectOptions, setSmartSelectOptions] = useState({});
 
@@ -54,74 +59,41 @@ const VarietyLibraryPage = () => {
   });
 
   const [compareList, setCompareList] = useState([]);
-  const [showCompareModal, setShowCompareModal] = useState(false);
-  const [compareData, setCompareData] = useState([]);
+  const comparison = usePlantComparison();
 
   useEffect(() => {
-    const fetchSmartSelectOptions = async () => {
-      try {
-        setIsFetchFilterOptions(true);
-        const [familiesData, generaData, speciesData, provincesData] =
-          await Promise.all([
-            publicService.fetchAllItems("families"),
-            publicService.fetchAllItems("genera"),
-            publicService.fetchAllItems("species"),
-            publicService.fetchProvinces(),
-          ]);
-        const genusOptions = generaData.map((item) => ({
-          value: item.genus_id,
-          label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
-          family_id: item.Family?.family_id,
-        }));
-        const speciesOptions = speciesData.map((item) => ({
-          value: item.species_id,
-          label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
-          genus_id: item.Genus?.genus_id,
-          family_id: item.Genus?.Family?.family_id,
-        }));
-        setSmartSelectOptions({
-          family: familiesData.map((item) => ({
-            value: item.family_id,
-            label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
-          })),
-          genus: genusOptions,
-          species: speciesOptions,
-          provinces: provincesData.map((item) => ({
-            value: item.province_id,
-            label: `${item.province_name} ${item.country ? "- " + item.country : ""}`,
-          })),
-        });
-        setLocalGenusOptions(genusOptions);
-        setLocalSpeciesOptions(speciesOptions);
-      } catch (error) {
-        console.error("Error fetching smart select options:", error);
-      } finally {
-        setIsFetchFilterOptions(false);
-      }
-    };
-
-    const fetchInitialData = async () => {
-      try {
-        const mapping = await publicService.getUIEnumMapping();
-        setUiMapping(mapping);
-        await fetchSmartSelectOptions();
-      } catch (error) {
-        console.error("Error fetching initial data:", error);
-      }
-    };
-    fetchInitialData();
+    let current = true;
+    publicService.getUIEnumMapping().then((mapping) => {
+      if (current) setUiMapping(mapping);
+    }).catch(() => {});
+    Promise.all([
+      publicService.getTaxonomyTreeSmartSelectOptions(),
+      publicService.fetchProvinces(),
+    ]).then(([taxonomy, provinces]) => {
+      if (!current) return;
+      setSmartSelectOptions({
+        ...taxonomy,
+        provinces: provinces.map((province) => ({
+          value: province.province_id,
+          label: province.province_name,
+        })),
+      });
+      setLocalGenusOptions(taxonomy.genus);
+      setLocalSpeciesOptions(taxonomy.species);
+    }).catch((error) => {
+      if (current) console.error("Could not load filter options:", error);
+    }).finally(() => {
+      if (current) setIsFetchFilterOptions(false);
+    });
+    return () => { current = false; };
   }, []);
 
-  const handleSortChange = (e) => {
-    const newSort = e.target.value;
-    setFilters((prev) => ({ ...prev, sort: newSort }));
-
-    const activeFilters = { page: 1 };
-    Object.keys(filters).forEach((key) => {
-      if (filters[key] && key !== "sort") activeFilters[key] = filters[key];
-    });
-    activeFilters.sort = newSort;
-    setSearchParams(activeFilters);
+  const handleSortChange = (event) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("sort", event.target.value);
+    params.set("page", "1");
+    setFilters((previous) => ({ ...previous, sort: event.target.value }));
+    setSearchParams(params);
   };
 
   const handleFilterChange = (e) => {
@@ -131,49 +103,30 @@ const VarietyLibraryPage = () => {
 
   const applyFilters = () => {
     const activeFilters = { page: 1, sort: filters.sort, limit: filters.limit };
-
-    if (!activeSections.leaf) {
-      delete filters.leaf_margin;
-      delete filters.leaf_type;
-      delete filters.leaf_shape;
-      delete filters.leaf_arrangement;
-      delete filters.leaf_length_min;
-      delete filters.leaf_width_min;
-      delete filters.petiole_length_min;
+    const groups = {
+      leaf: ["leaf_margin", "leaf_type", "leaf_shape", "leaf_arrangement", "leaf_length_min", "leaf_width_min", "petiole_length_min"],
+      stem: ["stem_type", "stem_surface", "stem_height_min", "stem_color"],
+      flower: ["inflorescence", "flower_color", "flower_petal_count"],
+      distribution: ["dist_province_option", "dist_status", "dist_description"],
+    };
+    const draft = { ...filters };
+    for (const [group, fields] of Object.entries(groups)) {
+      if (activeSections[group]) activeFilters["has_" + group + "_filter"] = true;
+      else for (const field of fields) delete draft[field];
     }
-    if (!activeSections.stem) {
-      delete filters.stem_type;
-      delete filters.stem_surface;
-      delete filters.stem_height_min;
-      delete filters.stem_color;
+    const options = {
+      family_option: "family_id",
+      genus_option: "genus_id",
+      species_option: "species_id",
+      dist_province_option: "dist_province_id",
+    };
+    for (const [key, value] of Object.entries(draft)) {
+      if (Object.hasOwn(options, key)) {
+        if (value?.value) activeFilters[options[key]] = value.value;
+      } else if (typeof value === "string" && value.trim()) {
+        activeFilters[key] = value.trim();
+      }
     }
-    if (!activeSections.flower) {
-      delete filters.inflorescence;
-      delete filters.flower_color;
-      delete filters.flower_petal_count;
-    }
-    if (!activeSections.distribution) {
-      delete filters.dist_province_option;
-      delete filters.dist_status;
-      delete filters.dist_description;
-    }
-    activeFilters.has_leaf_filter = activeSections.leaf;
-    activeFilters.has_stem_filter = activeSections.stem;
-    activeFilters.has_flower_filter = activeSections.flower;
-    activeFilters.has_distribution_filter = activeSections.distribution;
-    // Xử lý các filter SmartSelect đặc biệt: species_option, genus_option, family_option, dist_province_option
-    if (filters.species_option)
-      activeFilters.species_id = filters.species_option.value;
-    if (filters.genus_option)
-      activeFilters.genus_id = filters.genus_option.value;
-    if (filters.family_option)
-      activeFilters.family_id = filters.family_option.value;
-    if (filters.dist_province_option)
-      activeFilters.dist_province_id = filters.dist_province_option.value;
-
-    Object.keys(filters).forEach((key) => {
-      if (filters[key]) activeFilters[key] = filters[key];
-    });
     setSearchParams(activeFilters);
   };
 
@@ -203,25 +156,7 @@ const VarietyLibraryPage = () => {
       const isExist = prev.find((item) => item.variety_id === plant.variety_id);
       if (isExist)
         return prev.filter((item) => item.variety_id !== plant.variety_id);
-      // if (prev.length >= 3)
-      //     {
-      //         Swal.fire({
-      //         toast: true,
-      //         position: 'top-end', // 👉 góc phải trên
-      //         icon: 'warning',
-      //         title: 'Giới hạn so sánh',
-      //         text: 'Bạn chỉ có thể so sánh tối đa 3 giống cây trồng cùng lúc.',
-      //         showConfirmButton: false,
-      //         timer: 3000,
-      //         timerProgressBar: true,
-
-      //         customClass: {
-      //             popup: 'colored-toast'
-      //         }
-      //         });
-      //         return prev;
-      //     };
-      return [...prev, plant];
+      return prev.length >= maxComparedPlants ? prev : [...prev, plant];
     });
   };
 
@@ -237,11 +172,9 @@ const VarietyLibraryPage = () => {
     setSearchParams(activeFilters);
   };
 
-  const openCompareModal = async () => {
+  const openCompareModal = () => {
     const ids = compareList.map((item) => item.variety_id);
-    const detailData = await publicService.getCompareData(ids);
-    setCompareData(detailData);
-    setShowCompareModal(true);
+    comparison.open((signal) => publicService.getCompareData(ids, signal));
   };
 
   const handlePageChange = (newPage) => {
@@ -254,7 +187,7 @@ const VarietyLibraryPage = () => {
   return (
     <div className="library-wrapper bg-light min-vh-100 font-sans">
       <Helmet>
-        <title>PlantDB | Thư viện thực vật</title>
+        <title>{t("PlantDB | Thư viện thực vật")}</title>
         <meta
           name="description"
           content="Khám phá thư viện giống cây trồng đa dạng với hình ảnh chi tiết và thông tin phong phú. Tìm kiếm, so sánh và lựa chọn giống cây phù hợp cho nông nghiệp của bạn."
@@ -266,7 +199,7 @@ const VarietyLibraryPage = () => {
             <LibraryFilterPanel>
               {(close) => (
                 isFetchFilterOptions ? (
-                  <PublicLoading label="Đang tải bộ lọc…" className="public-loading-filter bg-white rounded-4" />
+                  <PublicLoading label={t("Đang tải bộ lọc…")} className="public-loading-filter bg-white rounded-4" />
                 ) : (
                   <LibraryFilterSidebar
                     filters={filters}
@@ -297,41 +230,33 @@ const VarietyLibraryPage = () => {
             <div className="public-library-toolbar d-flex justify-content-between align-items-center gap-2 bg-white p-3 rounded-4 shadow-sm mb-4">
               <span className="text-muted fw-medium">
                 {!loading && !error && (
-                  <>Tìm thấy <strong className="text-success">{pagination.total || data.length}</strong> kết quả phù hợp</>
+                  <>{t("Tìm thấy")} <strong className="text-success">{pagination.total || data.length}</strong> {t("kết quả phù hợp")}</>
                 )}
               </span>
               <div className="public-library-sort d-flex align-items-center w-auto">
                 <FaSortAmountDown className="text-success me-2 flex-shrink-0" />
-                <span className="text-muted small fw-bold me-2 d-none d-sm-block text-nowrap">
-                  Sắp xếp:
-                </span>
+                <span className="text-muted small fw-bold me-2 d-none d-sm-block text-nowrap">{t("Sắp xếp:")}</span>
                 <Form.Select
                   size="sm"
                   className="border-success border-opacity-25 rounded-pill shadow-none px-3 py-1 bg-light fw-medium"
-                  aria-label="Sắp xếp"
+                  aria-label={t("Sắp xếp")}
                   value={filters.sort}
                   onChange={handleSortChange}
                   style={{ width: "200px", cursor: "pointer" }}
                 >
-                  <option value="createdAt_desc">Mới nhất - Cũ nhất</option>
-                  <option value="name_asc">Tên hiển thị (A - Z)</option>
-                  <option value="name_desc">Tên hiển thị (Z - A)</option>
-                  <option value="view_count_desc">Lượt xem (Cao - Thấp)</option>
-                  <option value="view_count_asc">Lượt xem (Thấp - Cao)</option>
-                  <option value="image_count_desc">
-                    Kho sưu tập hình ảnh (Lớn - Nhỏ)
-                  </option>
-                  <option value="image_count_asc">
-                    Kho sưu tập hình ảnh (Nhỏ - Lớn)
-                  </option>
+                  <option value="createdAt_desc">{t("Mới nhất - Cũ nhất")}</option>
+                  <option value="name_asc">{t("Tên hiển thị (A - Z)")}</option>
+                  <option value="name_desc">{t("Tên hiển thị (Z - A)")}</option>
+                  <option value="view_count_desc">{t("Lượt xem (Cao - Thấp)")}</option>
+                  <option value="view_count_asc">{t("Lượt xem (Thấp - Cao)")}</option>
+                  <option value="image_count_desc">{t("Kho sưu tập hình ảnh (Lớn - Nhỏ)")}</option>
+                  <option value="image_count_asc">{t("Kho sưu tập hình ảnh (Nhỏ - Lớn)")}</option>
                 </Form.Select>
-                <span className="text-muted small fw-bold ms-2 d-none d-sm-block">
-                  Hiển thị:
-                </span>
+                <span className="text-muted small fw-bold ms-2 d-none d-sm-block">{t("Hiển thị:")}</span>
                 <Form.Select
                   size="sm"
                   name="limit"
-                  aria-label="Số kết quả mỗi trang"
+                  aria-label={t("Số kết quả mỗi trang")}
                   className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-medium"
                   value={filters.limit}
                   onChange={handleSortLimitChange}
@@ -360,49 +285,9 @@ const VarietyLibraryPage = () => {
               />
 
               {/* PHÂN TRANG */}
-              {pagination.totalPages > 1 && (
-                <div className="d-flex justify-content-center mt-5 mb-5 pb-5">
-                  <Pagination className="public-pagination shadow-sm">
-                    <Pagination.Prev
-                      disabled={pagination.page === 1}
-                      onClick={() => handlePageChange(pagination.page - 1)}
-                    />
-
-                    {/* Logic render số trang (Ví dụ: 1 2 3 ... 10) */}
-                    {[...Array(pagination.totalPages)].map((_, idx) => {
-                      const p = idx + 1;
-                      // Chỉ show 2 trang đầu, 2 trang cuối, và các trang gần trang hiện tại
-                      if (
-                        p === 1 ||
-                        p === pagination.totalPages ||
-                        (p >= pagination.page - 1 && p <= pagination.page + 1)
-                      ) {
-                        return (
-                          <Pagination.Item
-                            key={p}
-                            active={p === pagination.page}
-                            onClick={() => handlePageChange(p)}
-                          >
-                            {p}
-                          </Pagination.Item>
-                        );
-                      }
-                      // Hiển thị dấu ... nếu bị cách quãng
-                      if (
-                        p === pagination.page - 2 ||
-                        p === pagination.page + 2
-                      ) {
-                        return <Pagination.Ellipsis key={p} disabled />;
-                      }
-                      return null;
-                    })}
-
-                    <Pagination.Next
-                      disabled={pagination.page === pagination.totalPages}
-                      onClick={() => handlePageChange(pagination.page + 1)}
-                    />
-                  </Pagination>
-                </div>
+              {!loading && !error && (
+                <PublicPagination page={pagination.page} totalPages={pagination.totalPages}
+                  onChange={handlePageChange} />
               )}
             </LibraryResults>
           </Col>
@@ -418,9 +303,9 @@ const VarietyLibraryPage = () => {
             style={{ width: "50px", height: "50px" }}
             onClick={() => {
               setCompareList([]);
-              setCompareData([]);
+              comparison.close();
             }}
-            aria-label="Xóa toàn bộ danh sách so sánh"
+            aria-label={t("Xóa toàn bộ danh sách so sánh")}
           >
             <span
               style={{
@@ -444,22 +329,32 @@ const VarietyLibraryPage = () => {
               letterSpacing: "0.2px",
             }}
             onClick={openCompareModal}
+            disabled={comparison.status === "loading"}
           >
-            <FaExchangeAlt className="me-2" size={13} /> So Sánh (
-            {compareList.length})
+            <FaExchangeAlt className="me-2" size={13} /> {t("So sánh {0}/{1}", [compareList.length, maxComparedPlants])}
           </Button>
         </div>
       )}
 
+      {comparison.status === "loading" && (
+        <div className="public-comparison-status">
+          <PublicLoading label={t("Đang tải dữ liệu so sánh…")} />
+        </div>
+      )}
+      {comparison.status === "error" && (
+        <div role="alert" className="public-comparison-status alert alert-warning d-flex gap-2 align-items-center">
+          {t("Tải dữ liệu so sánh thất bại.")}
+          <Button variant="outline-warning" size="sm" onClick={openCompareModal}>{t("Thử lại")}</Button>
+        </div>
+      )}
+
       <CompareModal
-        show={showCompareModal}
-        onHide={() => setShowCompareModal(false)}
-        compareData={compareData}
+        show={comparison.status === "ready"}
+        onHide={() => comparison.close()}
+        compareData={comparison.items || []}
         onRemoveItem={(item) => {
           toggleCompare(item);
-          setCompareData((prev) =>
-            prev.filter((p) => p.variety_id !== item.variety_id),
-          );
+          comparison.remove((p) => p.variety_id !== item.variety_id);
         }}
         backendUrl={backendUrl}
         uiMapping={uiMapping}

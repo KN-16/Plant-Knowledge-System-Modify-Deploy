@@ -1,11 +1,12 @@
+import { useLocale } from "../../../i18n/useLocale";
+import useBotanicalTerms from "../../../i18n/useBotanicalTerms";
 // TaxonomyLibraryPage.jsx
-import React, { lazy, Suspense, useState, useEffect, useMemo } from "react";
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import {
   Container,
   Row,
   Col,
   Button,
-  Pagination,
   Form,
   Card,
   InputGroup,
@@ -26,6 +27,8 @@ import { Helmet } from "react-helmet-async";
 import publicService from "../../../services/publicService";
 import "./TaxonomyLibraryPage.css";
 
+import PublicPagination from "../../../components/common/PublicPagination";
+import usePlantComparison, { maxComparedPlants } from "../../../hooks/usePlantComparison";
 import PublicLoading from "../../../components/common/PublicLoading";
 import LibraryResults from "../../../components/common/LibraryResults";
 import useLibraryPage from "../../../hooks/useLibraryPage";
@@ -34,9 +37,10 @@ import TaxonomyGrid from "../../../components/common/TaxonomyLibraryPage/Taxonom
 import TaxonomyCompareModal from "../../../components/modal/ModalForm/TaxonomyCompareModal";
 
 const LibraryFilterSidebar = lazy(() => import("../../../components/common/TaxonomyLibraryPage/LibraryFilterSidebar"));
-const loadingFilters = <PublicLoading label="Đang tải bộ lọc…" className="public-loading-filter bg-white rounded-4" />;
 
 const TaxonomyLibraryPage = () => {
+  const { t, number } = useLocale();
+  const loadingFilters = <PublicLoading label={t("Đang tải bộ lọc…")} className="public-loading-filter bg-white rounded-4" />;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const backendUrl =
@@ -50,7 +54,8 @@ const TaxonomyLibraryPage = () => {
   );
 
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
-  const [uiMapping, setUiMapping] = useState({});
+  const [rawTerms, setUiMapping] = useState({});
+  const uiMapping = useBotanicalTerms(rawTerms);
   const [showSearchGuide, setShowSearchGuide] = useState(false);
 
   const [SmartSelectOptions, setSmartSelectOptions] = useState({
@@ -79,8 +84,7 @@ const TaxonomyLibraryPage = () => {
   });
 
   const [compareList, setCompareList] = useState([]);
-  const [showCompareModal, setShowCompareModal] = useState(false);
-  const [compareData, setCompareData] = useState([]);
+  const comparison = usePlantComparison();
   const hasRankFilter = ["phylum", "class", "order", "family", "genus", "species"]
     .some((rank) => searchParams.has(`${rank}_id`));
   const needsFilterOptions = shouldLoadOptions || hasRankFilter;
@@ -156,17 +160,20 @@ const TaxonomyLibraryPage = () => {
             lang_priority: ["vie"],
           });
         const phylumOptions = phylumData.map((item) => ({
+          ...item,
           value: item.phylum_id,
-          label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
+          label: item.scientific_name,
         }));
         const classOptions = classData.map((item) => ({
+          ...item,
           value: item.class_id,
-          label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
+          label: item.scientific_name,
           phylum_id: item.phylum_id,
         }));
         const orderOptions = orderData.map((item) => ({
+          ...item,
           value: item.order_id,
-          label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
+          label: item.scientific_name,
           class_id: item.Class?.class_id,
           phylum_id: item.Class?.phylum_id,
         }));
@@ -223,8 +230,9 @@ const TaxonomyLibraryPage = () => {
           ...prev,
           family: familyData
             ? familyData.map((item) => ({
+                ...item,
                 value: item.family_id,
-                label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
+                label: item.scientific_name,
                 order_id: item.Order?.order_id,
                 class_id: item.Order?.Class?.class_id,
                 phylum_id: item.Order?.Class?.phylum_id,
@@ -232,8 +240,9 @@ const TaxonomyLibraryPage = () => {
             : prev.family, // Giữ lại bộ nhớ đệm cũ nếu không fetch mới
           genus: genusData
             ? genusData.map((item) => ({
+                ...item,
                 value: item.genus_id,
-                label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
+                label: item.scientific_name,
                 family_id: item.Family?.family_id,
                 order_id: item.Family?.Order?.order_id,
                 class_id: item.Family?.Order?.Class?.class_id,
@@ -242,8 +251,9 @@ const TaxonomyLibraryPage = () => {
             : prev.genus, // Giữ lại bộ nhớ đệm cũ nếu không fetch mới
           species: speciesData
             ? speciesData.map((item) => ({
+                ...item,
                 value: item.species_id,
-                label: `${item.scientific_name} ${item.vietnamese_name ? "- " + item.vietnamese_name : ""}`,
+                label: item.scientific_name,
                 genus_id: item.Genus?.genus_id,
                 family_id: item.Genus?.Family?.family_id,
                 order_id: item.Genus?.Family?.Order?.order_id,
@@ -267,88 +277,70 @@ const TaxonomyLibraryPage = () => {
     SmartSelectOptions.species,
   ]);
 
+  const appliedQuery = useRef(null);
+
   // EFFECT 2: ĐỒNG BỘ NGƯỢC (URL Parameter -> Component State) - Giải quyết dứt điểm lỗi điều hướng từ Navbar
   useEffect(() => {
-    const params = Object.fromEntries([...searchParams]);
+    const query = searchParams.toString();
+    const changed = appliedQuery.current !== query;
+    appliedQuery.current = query;
+    const params = Object.fromEntries(searchParams);
 
     setFilters((prev) => {
       const nextFilters = { ...prev };
-      nextFilters.search = params.search || "";
-      nextFilters.sort = params.sort || "image_count_desc";
-      nextFilters.limit = params.limit || "12";
-      nextFilters.display_rank = params.display_rank || "species";
-      nextFilters.is_recorded_in_vietnam = params.is_recorded_in_vietnam || "";
-      nextFilters.uses = params.uses || "";
-      nextFilters.description = params.description || "";
-      nextFilters.species_type = params.species_type || "all";
-      nextFilters.variant_type = params.variant_type || "all";
+      if (changed) {
+        nextFilters.search = params.search || "";
+        nextFilters.sort = params.sort || "image_count_desc";
+        nextFilters.limit = params.limit || "12";
+        nextFilters.display_rank = params.display_rank || "species";
+        nextFilters.is_recorded_in_vietnam = params.is_recorded_in_vietnam || "";
+        nextFilters.uses = params.uses || "";
+        nextFilters.description = params.description || "";
+        nextFilters.species_type = params.species_type || "all";
+        nextFilters.variant_type = params.variant_type || "all";
 
-      // Khôi phục đồng bộ các trường hình thái học nâng cao từ URL
-      const advancedMorphoKeys = [
-        "leaf_type",
-        "leaf_shape",
-        "leaf_arrangement",
-        "leaf_margin",
-        "leaf_length_min",
-        "leaf_width_min",
-        "petiole_length_min",
-        "stem_type",
-        "stem_surface",
-        "stem_color",
-        "stem_height_min",
-        "inflorescence",
-        "flower_color",
-        "flower_petal_count",
-        "habit_stem_root",
-        "leaves",
-        "reproduction",
-        "phenology",
-        "habitat_ecology",
-        "usages",
-        "notes",
-        "book_volume",
-        "book_page_from",
-        "book_page_to",
-      ];
-      advancedMorphoKeys.forEach((key) => {
-        nextFilters[key] = params[key] || "";
-      });
+        // Khôi phục đồng bộ các trường hình thái học nâng cao từ URL
+        const advancedMorphoKeys = [
+          "leaf_type",
+          "leaf_shape",
+          "leaf_arrangement",
+          "leaf_margin",
+          "leaf_length_min",
+          "leaf_width_min",
+          "petiole_length_min",
+          "stem_type",
+          "stem_surface",
+          "stem_color",
+          "stem_height_min",
+          "inflorescence",
+          "flower_color",
+          "flower_petal_count",
+          "habit_stem_root",
+          "leaves",
+          "reproduction",
+          "phenology",
+          "habitat_ecology",
+          "usages",
+          "notes",
+          "book_volume",
+          "book_page_from",
+          "book_page_to",
+        ];
+        advancedMorphoKeys.forEach((key) => {
+          nextFilters[key] = params[key] || "";
+        });
+      }
 
-      // Đồng bộ thực thể Object được chọn cho cấu trúc SmartSelect
-      if (SmartSelectOptions.phylum)
-        nextFilters.phylum_option =
-          SmartSelectOptions.phylum.find(
-            (o) => String(o.value) === String(params.phylum_id),
-          ) || null;
-      if (SmartSelectOptions.class)
-        nextFilters.class_option =
-          SmartSelectOptions.class.find(
-            (o) => String(o.value) === String(params.class_id),
-          ) || null;
-      if (SmartSelectOptions.order)
-        nextFilters.order_option =
-          SmartSelectOptions.order.find(
-            (o) => String(o.value) === String(params.order_id),
-          ) || null;
-      if (SmartSelectOptions.family)
-        nextFilters.family_option =
-          SmartSelectOptions.family.find(
-            (o) => String(o.value) === String(params.family_id),
-          ) || null;
-      if (SmartSelectOptions.genus)
-        nextFilters.genus_option =
-          SmartSelectOptions.genus.find(
-            (o) => String(o.value) === String(params.genus_id),
-          ) || null;
-      if (SmartSelectOptions.species)
-        nextFilters.species_option =
-          SmartSelectOptions.species.find(
-            (o) => String(o.value) === String(params.species_id),
-          ) || null;
+      for (const rank of ["phylum", "class", "order", "family", "genus", "species"]) {
+        const field = rank + "_option";
+        const id = changed ? params[rank + "_id"] : prev[field]?.value;
+        const match = id && SmartSelectOptions[rank]?.find((option) => String(option.value) === String(id));
+        nextFilters[field] = match || (id ? { value: Number(id), label: String(id) } : null);
+      }
       return nextFilters;
     });
 
-    // Tự động mở phân khu chức năng Sidebar nếu URL đang chứa biến lọc thuộc phân khu đó
+    if (!changed) return;
     setActiveSections({
       ho_species_option: !!(
         params.habit_stem_root ||
@@ -387,18 +379,6 @@ const TaxonomyLibraryPage = () => {
         ),
     });
   }, [searchParams, SmartSelectOptions]);
-
-  // EFFECT 3: Xử lý độ trễ bàn phím (Debounce Search Input) hạn chế quá tải Request API
-  useEffect(() => {
-    const currentUrlSearch = searchParams.get("search") || "";
-    if (filters.search === currentUrlSearch) return;
-
-    const delayDebounceFn = setTimeout(() => {
-      applyFilters();
-    }, 600);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [filters.search]);
 
   // HÀM TỔNG HỢP & ÁP DỤNG BỘ LỌC CHUẨN (Hàm duy nhất đẩy dữ liệu lên URL)
   const applyFilters = (customChanges = {}) => {
@@ -506,6 +486,8 @@ const TaxonomyLibraryPage = () => {
       activeFilters.family_id = workingFilters.family_option.value;
     if (workingFilters.genus_option)
       activeFilters.genus_id = workingFilters.genus_option.value;
+    if (workingFilters.species_option)
+      activeFilters.species_id = workingFilters.species_option.value;
 
     // Tiến hành lọc sạch chuỗi rỗng trước khi đẩy tham số lên URL Parameter công khai
     const optionObjectKeys = [
@@ -514,6 +496,7 @@ const TaxonomyLibraryPage = () => {
       "order_option",
       "family_option",
       "genus_option",
+      "species_option",
     ];
     Object.keys(workingFilters).forEach((key) => {
       if (optionObjectKeys.includes(key)) return; // Bỏ qua object cấu hình gốc của dropdown
@@ -521,7 +504,7 @@ const TaxonomyLibraryPage = () => {
       const value = workingFilters[key];
       if (value !== undefined && value !== null) {
         if (typeof value === "string" && value.trim() === "") return;
-        activeFilters[key] = value;
+        activeFilters[key] = typeof value === "string" ? value.trim() : value;
       }
     });
 
@@ -530,7 +513,7 @@ const TaxonomyLibraryPage = () => {
 
   const resetFilters = () => {
     setCompareList([]);
-    setCompareData([]);
+    comparison.close();
     setActiveSections({
       ho_species_option: false,
       leaf: false,
@@ -565,7 +548,7 @@ const TaxonomyLibraryPage = () => {
     if (name === "display_rank") {
       //Clear filters
       setCompareList([]);
-      setCompareData([]);
+      comparison.close();
       setActiveSections({
         ho_species_option: false,
         leaf: false,
@@ -593,19 +576,14 @@ const TaxonomyLibraryPage = () => {
     setCompareList((prev) => {
       const isExist = prev.find((item) => item[idKey] === plantId);
       if (isExist) return prev.filter((item) => item[idKey] !== plantId);
-      return [...prev, plant];
+      return prev.length >= maxComparedPlants ? prev : [...prev, plant];
     });
   };
 
-  const openCompareModal = async () => {
-    const idKey = `${filters.display_rank || "species"}_id`;
-    const ids = compareList.map((item) => item[idKey]);
-    const detailData = await publicService.getCompareDataTaxonomy(
-      ids,
-      filters.display_rank || "species",
-    );
-    setCompareData(detailData);
-    setShowCompareModal(true);
+  const openCompareModal = () => {
+    const rank = filters.display_rank || "species";
+    const ids = compareList.map((item) => item[rank + "_id"]);
+    comparison.open((signal) => publicService.getCompareDataTaxonomy(ids, rank, signal));
   };
 
   const handlePageChange = (newPage) => {
@@ -616,7 +594,7 @@ const TaxonomyLibraryPage = () => {
   return (
     <div className="library-wrapper bg-light min-vh-100 font-sans">
       <Helmet>
-        <title>PlantDB | Thư viện thực vật</title>
+        <title>{t("PlantDB | Thư viện thực vật")}</title>
         <meta
           name="description"
           content="Khám phá thư viện loài thực vật của hệ thống, cung cấp thông tin chi tiết và hình ảnh về các loài thực vật khác nhau."
@@ -660,40 +638,45 @@ const TaxonomyLibraryPage = () => {
               <Row className="g-3 align-items-center">
                 <Col xs={12} md={7} lg={8}>
                   <div className="d-flex justify-content-between align-items-center mb-1.5">
-                    <Form.Label className="small fw-bolder text-dark mb-0">
-                      Từ khóa tra cứu
-                    </Form.Label>
+                    <Form.Label className="small fw-bolder text-dark mb-0">{t("Từ khóa tra cứu")}</Form.Label>
                     <Button
                       variant="link"
                       className="p-0 text-success text-decoration-none small d-flex align-items-center fw-medium m-0"
                       onClick={() => setShowSearchGuide(true)}
                       style={{ fontSize: "0.8rem" }}
                     >
-                      <span className="me-1">💡</span> Hướng dẫn tra cứu
-                    </Button>
+                      <span className="me-1">💡</span> {t("Hướng dẫn tra cứu")}</Button>
                   </div>
+                  <Form role="search" onSubmit={(event) => {
+                    event.preventDefault();
+                    const params = new URLSearchParams(searchParams);
+                    const keyword = filters.search?.trim();
+                    if (keyword) params.set("search", keyword);
+                    else params.delete("search");
+                    params.set("page", "1");
+                    setSearchParams(params);
+                  }}>
                   <InputGroup className="shadow-sm rounded-pill overflow-hidden border border-success border-opacity-25 bg-light">
-                    <InputGroup.Text className="bg-transparent border-0 text-success pe-2">
-                      <FaSearch size={14} />
-                    </InputGroup.Text>
                     <Form.Control
                       name="search"
-                      placeholder="Nhập tên khoa học, tên tiếng việt hoặc mã số..."
+                      type="search"
+                      maxLength={120}
+                      aria-label={t("Từ khóa tra cứu")}
+                      placeholder={t("Tên cây, danh pháp hoặc mã")}
                       value={filters.search || ""}
                       onChange={handleFilterChange}
                       className="border-0 ps-1 shadow-none bg-transparent small font-sans"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") applyFilters();
-                      }}
                     />
+                    <Button type="submit" variant="success" aria-label={t("Tìm kiếm")}>
+                      <FaSearch aria-hidden="true" size={14} />
+                    </Button>
                   </InputGroup>
+                  </Form>
                 </Col>
 
                 <Col xs={12} md={5} lg={4}>
                   <Form.Label className="small fw-bolder text-dark mb-1.5 d-flex align-items-center">
-                    <FaTree className="me-1 text-success" size={12} /> Bậc phân
-                    loại hiển thị
-                  </Form.Label>
+                    <FaTree className="me-1 text-success" size={12} /> {t("Bậc phân loại hiển thị")}</Form.Label>
                   <Form.Select
                     size="sm"
                     name="display_rank"
@@ -702,15 +685,13 @@ const TaxonomyLibraryPage = () => {
                     onChange={handleSortLimitChange}
                     style={{ cursor: "pointer" }}
                   >
-                    <option value="phylum">Ngành Thực vật (Phylum)</option>
-                    <option value="class">Lớp Thực vật (Class)</option>
-                    <option value="order">Bộ Thực vật (Order)</option>
-                    <option value="family">Họ Thực vật (Family)</option>
-                    <option value="genus">Chi Thực vật (Genus)</option>
-                    <option value="species">Loài Thực vật (Species)</option>
-                    <option value="variety">
-                      Biến thể / Thứ Thực vật (Variety)
-                    </option>
+                    <option value="phylum">{t("Ngành Thực vật (Phylum)")}</option>
+                    <option value="class">{t("Lớp Thực vật (Class)")}</option>
+                    <option value="order">{t("Bộ Thực vật (Order)")}</option>
+                    <option value="family">{t("Họ Thực vật (Family)")}</option>
+                    <option value="genus">{t("Chi Thực vật (Genus)")}</option>
+                    <option value="species">{t("Loài Thực vật (Species)")}</option>
+                    <option value="variety">{t("Biến thể / Thứ Thực vật (Variety)")}</option>
                   </Form.Select>
                 </Col>
               </Row>
@@ -719,7 +700,7 @@ const TaxonomyLibraryPage = () => {
             <div className="public-library-toolbar d-flex justify-content-between align-items-center gap-2 bg-white p-3 rounded-4 shadow-sm mb-4">
               <span className="text-muted fw-medium">
                 {!loading && !error && (
-                  <>Tìm thấy <strong className="text-success">{pagination.total || data.length}</strong> kết quả phù hợp</>
+                  <>{t("Tìm thấy")} <strong className="text-success">{number(pagination.total || data.length)}</strong> {t("kết quả phù hợp")}</>
                 )}
               </span>
 
@@ -727,19 +708,17 @@ const TaxonomyLibraryPage = () => {
                 {/* PHÂN HOÁ OPTIONS ĐỘNG KẾ BÊN SORT CHUẨN MAPPING THEO FILE ENUM */}
                 {filters.display_rank === "species" && (
                   <>
-                    <span className="text-muted small fw-bold ms-3 d-none d-sm-block text-nowrap">
-                      Phân loại loài:
-                    </span>
+                    <span className="text-muted small fw-bold ms-3 d-none d-sm-block text-nowrap">{t("Phân loại loài:")}</span>
                     <Form.Select
                       size="sm"
                       name="species_type"
-                      aria-label="Phân loại loài"
+                      aria-label={t("Phân loại loài")}
                       className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-bold text-success font-sans"
                       value={filters.species_type || "all"}
                       onChange={handleSortLimitChange}
                       style={{ width: "150px", cursor: "pointer" }}
                     >
-                      <option value="all">Tất cả các loại</option>
+                      <option value="all">{t("Tất cả các loại")}</option>
                       {uiMapping.SPECIES_TYPE &&
                         Object.entries(uiMapping.SPECIES_TYPE).map(
                           ([key, label]) => (
@@ -754,20 +733,18 @@ const TaxonomyLibraryPage = () => {
 
                 {filters.display_rank === "variety" && (
                   <>
-                    <span className="text-muted small fw-bold ms-3 d-none d-sm-block text-nowrap">
-                      Loại biến thể:
-                    </span>
+                    <span className="text-muted small fw-bold ms-3 d-none d-sm-block text-nowrap">{t("Loại biến thể:")}</span>
                     <Form.Select
                       size="sm"
                       name="variant_type"
-                      aria-label="Loại biến thể"
+                      aria-label={t("Loại biến thể")}
                       className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-bold 
                                             text-success font-sans"
                       value={filters.variant_type || "all"}
                       onChange={handleSortLimitChange}
                       style={{ width: "160px", cursor: "pointer" }}
                     >
-                      <option value="all">Tất cả biến thể</option>
+                      <option value="all">{t("Tất cả biến thể")}</option>
                       {uiMapping.VARIANT_TYPE &&
                         Object.entries(uiMapping.VARIANT_TYPE).map(
                           ([key, label]) => (
@@ -780,37 +757,29 @@ const TaxonomyLibraryPage = () => {
                   </>
                 )}
                 <FaSortAmountDown className="text-success me-2 flex-shrink-0 ms-3" />
-                <span className="text-muted small fw-bold me-2 d-none d-sm-block text-nowrap">
-                  Sắp xếp:
-                </span>
+                <span className="text-muted small fw-bold me-2 d-none d-sm-block text-nowrap">{t("Sắp xếp:")}</span>
                 <Form.Select
                   size="sm"
                   className="border-success border-opacity-25 rounded-pill shadow-none px-3 py-1 bg-light fw-medium"
-                  aria-label="Sắp xếp"
+                  aria-label={t("Sắp xếp")}
                   value={filters.sort}
                   onChange={handleSortChange}
                   style={{ width: "200px", cursor: "pointer" }}
                 >
-                  <option value="createdAt_desc">Mới nhất - Cũ nhất</option>
-                  <option value="createdAt_asc">Cũ nhất - Mới nhất</option>
-                  <option value="name_asc">Tên hiển thị (A - Z)</option>
-                  <option value="name_desc">Tên hiển thị (Z - A)</option>
-                  <option value="view_count_desc">Lượt xem (Cao - Thấp)</option>
-                  <option value="view_count_asc">Lượt xem (Thấp - Cao)</option>
-                  <option value="image_count_desc">
-                    Kho sưu tập hình ảnh (Lớn - Nhỏ)
-                  </option>
-                  <option value="image_count_asc">
-                    Kho sưu tập hình ảnh (Nhỏ - Lớn)
-                  </option>
+                  <option value="createdAt_desc">{t("Mới nhất - Cũ nhất")}</option>
+                  <option value="createdAt_asc">{t("Cũ nhất - Mới nhất")}</option>
+                  <option value="name_asc">{t("Tên hiển thị (A - Z)")}</option>
+                  <option value="name_desc">{t("Tên hiển thị (Z - A)")}</option>
+                  <option value="view_count_desc">{t("Lượt xem (Cao - Thấp)")}</option>
+                  <option value="view_count_asc">{t("Lượt xem (Thấp - Cao)")}</option>
+                  <option value="image_count_desc">{t("Kho sưu tập hình ảnh (Lớn - Nhỏ)")}</option>
+                  <option value="image_count_asc">{t("Kho sưu tập hình ảnh (Nhỏ - Lớn)")}</option>
                 </Form.Select>
-                <span className="text-muted small fw-bold ms-2 d-none d-sm-block">
-                  Hiển thị:
-                </span>
+                <span className="text-muted small fw-bold ms-2 d-none d-sm-block">{t("Hiển thị:")}</span>
                 <Form.Select
                   size="sm"
                   name="limit"
-                  aria-label="Số kết quả mỗi trang"
+                  aria-label={t("Số kết quả mỗi trang")}
                   className="ms-2 border-success border-opacity-25 rounded-pill shadow-none px-3 bg-light fw-medium"
                   value={filters.limit}
                   onChange={handleSortLimitChange}
@@ -843,74 +812,9 @@ const TaxonomyLibraryPage = () => {
                 variant_type={filters.variant_type}
               />
 
-              {pagination.totalPages > 1 && (
-                <div className="d-flex justify-content-center mt-5 mb-5 pb-5">
-                  <Pagination className="public-pagination shadow-sm">
-                    <Pagination.Prev
-                      disabled={pagination.page === 1}
-                      onClick={() => handlePageChange(pagination.page - 1)}
-                    />
-
-                    {(() => {
-                      const { page, totalPages } = pagination;
-                      const pageSlots = [];
-
-                      if (totalPages <= 8) {
-                        // Nếu tổng số trang nhỏ hơn hoặc bằng 8, hiển thị toàn bộ không cần ẩn
-                        for (let p = 1; p <= totalPages; p++)
-                          pageSlots.push(p);
-                      } else {
-                        // Luôn luôn hiển thị trang đầu tiên
-                        pageSlots.push(1);
-
-                        if (page <= 4) {
-                          // Trường hợp trang hiện tại ở gần đầu biên trái
-                          for (let p = 2; p <= 6; p++) pageSlots.push(p);
-                          pageSlots.push("...");
-                          pageSlots.push(totalPages);
-                        } else if (page >= totalPages - 3) {
-                          // Trường hợp trang hiện tại ở gần đầu biên phải
-                          pageSlots.push("...");
-                          for (let p = totalPages - 5; p < totalPages; p++)
-                            pageSlots.push(p);
-                          pageSlots.push(totalPages);
-                        } else {
-                          // Trường hợp trang hiện tại nằm ở giữa (Cửa sổ trượt hiện 8-9 ô số cân bằng)
-                          pageSlots.push("...");
-                          for (let p = page - 2; p <= page + 2; p++)
-                            pageSlots.push(p);
-                          pageSlots.push("...");
-                          pageSlots.push(totalPages);
-                        }
-                      }
-
-                      return pageSlots.map((item, idx) => {
-                        if (item === "...") {
-                          return (
-                            <Pagination.Ellipsis
-                              key={`ellipsis-${idx}`}
-                              disabled
-                            />
-                          );
-                        }
-                        return (
-                          <Pagination.Item
-                            key={item}
-                            active={item === page}
-                            onClick={() => handlePageChange(item)}
-                          >
-                            {item}
-                          </Pagination.Item>
-                        );
-                      });
-                    })()}
-
-                    <Pagination.Next
-                      disabled={pagination.page === pagination.totalPages}
-                      onClick={() => handlePageChange(pagination.page + 1)}
-                    />
-                  </Pagination>
-                </div>
+              {!loading && !error && (
+                <PublicPagination page={pagination.page} totalPages={pagination.totalPages}
+                  onChange={handlePageChange} />
               )}
             </LibraryResults>
           </Col>
@@ -925,9 +829,9 @@ const TaxonomyLibraryPage = () => {
             style={{ width: "50px", height: "50px" }}
             onClick={() => {
               setCompareList([]);
-              setCompareData([]);
+              comparison.close();
             }}
-            aria-label="Xóa toàn bộ danh sách so sánh"
+            aria-label={t("Xóa toàn bộ danh sách so sánh")}
           >
             <span
               style={{
@@ -950,23 +854,33 @@ const TaxonomyLibraryPage = () => {
               letterSpacing: "0.2px",
             }}
             onClick={openCompareModal}
+            disabled={comparison.status === "loading"}
           >
-            <FaExchangeAlt className="me-2" size={13} /> So Sánh (
-            {compareList.length})
+            <FaExchangeAlt className="me-2" size={13} /> {t("So sánh {0}/{1}", [compareList.length, maxComparedPlants])}
           </Button>
         </div>
       )}
 
+      {comparison.status === "loading" && (
+        <div className="public-comparison-status">
+          <PublicLoading label={t("Đang tải dữ liệu so sánh…")} />
+        </div>
+      )}
+      {comparison.status === "error" && (
+        <div role="alert" className="public-comparison-status alert alert-warning d-flex gap-2 align-items-center">
+          {t("Tải dữ liệu so sánh thất bại.")}
+          <Button variant="outline-warning" size="sm" onClick={openCompareModal}>{t("Thử lại")}</Button>
+        </div>
+      )}
+
       <TaxonomyCompareModal
-        show={showCompareModal}
-        onHide={() => setShowCompareModal(false)}
-        compareData={compareData}
+        show={comparison.status === "ready"}
+        onHide={() => comparison.close()}
+        compareData={comparison.items || []}
         onRemoveItem={(item) => {
           const idKey = `${filters.display_rank || "species"}_id`;
           toggleCompare(item);
-          setCompareData((prev) =>
-            prev.filter((p) => p[idKey] !== item[idKey]),
-          );
+          comparison.remove((p) => p[idKey] !== item[idKey]);
         }}
         backendUrl={backendUrl}
         uiMapping={uiMapping}
@@ -985,9 +899,7 @@ const TaxonomyLibraryPage = () => {
           className="bg-success text-white border-0 py-3 rounded-top-4 shadow-sm"
         >
           <Modal.Title className="fw-bold d-flex align-items-center fs-5">
-            <FaLightbulb className="me-2 text-warning" /> Cẩm Nang Hướng Dẫn Tra
-            Cứu & Đối Chiếu Thực Vật
-          </Modal.Title>
+            <FaLightbulb className="me-2 text-warning" /> {t("Cẩm Nang Hướng Dẫn Tra Cứu & Đối Chiếu Thực Vật")}</Modal.Title>
         </Modal.Header>
 
         <Modal.Body
@@ -995,14 +907,7 @@ const TaxonomyLibraryPage = () => {
           style={{ maxHeight: "80vh", overflowY: "auto" }}
         >
           <div className="alert alert-success border-0 p-3 mb-4 small text-success bg-success bg-opacity-10 rounded-3">
-            <h6 className="fw-bold mb-1">
-              💡 Chào mừng bạn đến với Thư viện số PlantDB:
-            </h6>
-            Hệ thống được thiết kế giúp bạn tìm kiếm cây trồng một cách nhanh
-            nhất bằng tên gọi hoặc phân tích sâu dựa trên các đặc điểm tự nhiên
-            của cây (lá, thân, hoa). Hãy đọc nhanh 4 mẹo dưới đây để làm chủ các
-            tính năng của website.
-          </div>
+            <h6 className="fw-bold mb-1">{t("💡 Chào mừng bạn đến với Thư viện số PlantDB:")}</h6>{t("Hệ thống được thiết kế giúp bạn tìm kiếm cây trồng một cách nhanh nhất bằng tên gọi hoặc phân tích sâu dựa trên các đặc điểm tự nhiên của cây (lá, thân, hoa). Hãy đọc nhanh 4 mẹo dưới đây để làm chủ các tính năng của website.")}</div>
 
           <Row className="g-4">
             {/* 1. TÌM KIẾM NHANH BẰNG TỪ KHÓA */}
@@ -1013,34 +918,25 @@ const TaxonomyLibraryPage = () => {
                     className="fw-bold text-success border-bottom pb-2 d-flex align-items-center"
                     style={{ fontSize: "0.95rem" }}
                   >
-                    <FaSearch className="me-2" /> 1. Sử dụng Ô Tìm Kiếm Nhanh
-                  </h6>
-                  <p className="small text-muted mt-2 lh-base">
-                    Ô nhập từ khóa ở trên cùng dùng để tìm kiếm các thông tin
-                    ghi nhớ ngắn gọn. Bạn chỉ nên nhập:
-                  </p>
+                    <FaSearch className="me-2" /> {t("1. Sử dụng Ô Tìm Kiếm Nhanh")}</h6>
+                  <p className="small text-muted mt-2 lh-base">{t("Ô nhập từ khóa ở trên cùng dùng để tìm kiếm các thông tin ghi nhớ ngắn gọn. Bạn chỉ nên nhập:")}</p>
                   <ul className="mb-0 small text-dark lh-lg ps-3">
                     <li>
-                      <b>Tên thường gọi:</b> Nhập tên cây quen thuộc bằng tiếng
-                      Việt hoặc tiếng Anh (VD:{" "}
-                      <i>Đinh lăng, Đinh lăng lá đĩa</i>).
+                      <b>{t("Tên thường gọi:")}</b> {t("Nhập tên cây quen thuộc bằng tiếng Việt hoặc tiếng Anh (VD:")}{" "}
+                      <i>{t("Đinh lăng, Đinh lăng lá đĩa")}</i>).
                     </li>
                     <li>
-                      <b>Tên khoa học Latin:</b> Tên danh pháp quốc tế chuẩn của
-                      cây (VD: <i>Polyscias</i>).
+                      <b>{t("Tên khoa học Latin:")}</b> {t("Tên danh pháp quốc tế chuẩn của cây (VD:")} <i>Polyscias</i>).
                     </li>
                     <li>
-                      <b>Mã số cây:</b> Mã quản lý nội bộ được cấp riêng cho
-                      từng cây (VD: <code>SPC-0102</code>).
+                      <b>{t("Mã số cây:")}</b> {t("Mã quản lý nội bộ được cấp riêng cho từng cây (VD:")} <code>SPC-0102</code>).
                     </li>
                   </ul>
                   <div
                     className="text-danger small mt-2 fw-medium"
                     style={{ fontSize: "0.78rem" }}
                   >
-                    ⚠️ <b>Lưu ý:</b> Không gõ các câu mô tả dài (như "cây có lá
-                    màu xanh mép răng cưa") vào ô này.
-                  </div>
+                    ⚠️ <b>{t("Lưu ý:")}</b> {t("Không gõ các câu mô tả dài (như \"cây có lá màu xanh mép răng cưa\") vào ô này.")}</div>
                 </Card.Body>
               </Card>
             </Col>
@@ -1053,24 +949,16 @@ const TaxonomyLibraryPage = () => {
                     className="fw-bold text-primary border-bottom pb-2 d-flex align-items-center"
                     style={{ fontSize: "0.95rem" }}
                   >
-                    <FaTree className="me-2" /> 2. Chọn "Bậc Phân Loại Hiển Thị"
-                    Theo Nhu Cầu
-                  </h6>
-                  <p className="small text-muted mt-2 lh-base">
-                    Hộp chọn ngay bên cạnh ô tìm kiếm quyết định nhóm dữ liệu
-                    nào sẽ hiện ra trên màn hình:
-                  </p>
+                    <FaTree className="me-2" /> {t("2. Chọn \"Bậc Phân Loại Hiển Thị\" Theo Nhu Cầu")}</h6>
+                  <p className="small text-muted mt-2 lh-base">{t("Hộp chọn ngay bên cạnh ô tìm kiếm quyết định nhóm dữ liệu nào sẽ hiện ra trên màn hình:")}</p>
                   <ul className="mb-0 small text-dark lh-lg ps-3">
                     <li>
-                      <b>Người dùng phổ thông:</b> Nếu bạn muốn tìm các loài cây
-                      dân dã, cây trồng nông nghiệp hay cây thuốc, hãy luôn đặt
-                      hộp chọn ở mục <b>Loài Thực Vật (Species)</b> hoặc{" "}
-                      <b>Biến thể / Thứ (Variety)</b>.
+                      <b>{t("Người dùng phổ thông:")}</b> {t("Nếu bạn muốn tìm các loài cây dân dã, cây trồng nông nghiệp hay cây thuốc, hãy luôn đặt hộp chọn ở mục")} <b>{t("Loài Thực Vật (Species)")}</b> {t("hoặc")}{" "}
+                      <b>{t("Biến thể / Thứ (Variety)")}</b>.
                     </li>
                     <li>
-                      <b>Nhà nghiên cứu chuyên sâu:</b> Nếu bạn cần tìm kiếm
-                      theo cụm phân loại lớn, hãy đổi sang mục{" "}
-                      <b>Ngành, Lớp, Bộ, Họ, hoặc Chi</b>.
+                      <b>{t("Nhà nghiên cứu chuyên sâu:")}</b> {t("Nếu bạn cần tìm kiếm theo cụm phân loại lớn, hãy đổi sang mục")}{" "}
+                      <b>{t("Ngành, Lớp, Bộ, Họ, hoặc Chi")}</b>.
                     </li>
                   </ul>
                 </Card.Body>
@@ -1085,26 +973,14 @@ const TaxonomyLibraryPage = () => {
                     className="fw-bold text-warning border-bottom pb-2 d-flex align-items-center"
                     style={{ fontSize: "0.95rem", color: "#b9750e !important" }}
                   >
-                    <FaFilter className="me-2" /> 3. Tìm Cây Khi Không Biết Tên
-                    (Sidebar Trái)
-                  </h6>
-                  <p className="small text-muted mt-2 lh-base">
-                    Khi bạn có một chiếc lá hoặc ảnh chụp một cây lạ và muốn
-                    biết đó là cây gì, hãy sử dụng bộ lọc ở danh mục bên trái:
-                  </p>
+                    <FaFilter className="me-2" /> {t("3. Tìm Cây Khi Không Biết Tên (Sidebar Trái)")}</h6>
+                  <p className="small text-muted mt-2 lh-base">{t("Khi bạn có một chiếc lá hoặc ảnh chụp một cây lạ và muốn biết đó là cây gì, hãy sử dụng bộ lọc ở danh mục bên trái:")}</p>
                   <ul className="mb-0 small text-dark lh-lg ps-3">
                     <li>
-                      <b>Gạt công tắc kích hoạt (Switch):</b> Bạn bắt buộc phải
-                      gạt bật công tắc của từng mục (Hình thái Lá, Thân, hoặc
-                      Hoa) thì các lựa chọn chi tiết ở mục đó mới có hiệu lực.
-                    </li>
+                      <b>{t("Gạt công tắc kích hoạt (Switch):")}</b> {t("Bạn bắt buộc phải gạt bật công tắc của từng mục (Hình thái Lá, Thân, hoặc Hoa) thì các lựa chọn chi tiết ở mục đó mới có hiệu lực.")}</li>
                     <li>
-                      <b>Tự động thu hẹp thông minh:</b> Các ô chọn liên kết với
-                      nhau. Ví dụ nếu bạn chọn Họ là{" "}
-                      <i>Họ Nhân Sâm (Araliaceae)</i>, ô mục "Chi thực vật" bên
-                      dưới sẽ tự động thu gọn lại chỉ hiện các Chi thuộc họ Nhân
-                      sâm, giúp bạn không bao giờ bị chọn sai.
-                    </li>
+                      <b>{t("Tự động thu hẹp thông minh:")}</b> {t("Các ô chọn liên kết với nhau. Ví dụ nếu bạn chọn Họ là")}{" "}
+                      <i>{t("Họ Nhân Sâm (Araliaceae)")}</i>{t(", ô mục \"Chi thực vật\" bên dưới sẽ tự động thu gọn lại chỉ hiện các Chi thuộc họ Nhân sâm, giúp bạn không bao giờ bị chọn sai.")}</li>
                   </ul>
                 </Card.Body>
               </Card>
@@ -1118,29 +994,13 @@ const TaxonomyLibraryPage = () => {
                     className="fw-bold text-info border-bottom pb-2 d-flex align-items-center"
                     style={{ fontSize: "0.95rem" }}
                   >
-                    <FaBook className="me-2" /> 4. Tra Cứu Theo Sách & Bảng Đối
-                    Chiếu Song Song
-                  </h6>
-                  <p className="small text-muted mt-2 lh-base">
-                    Hai tính năng cao cấp hỗ trợ đắc lực cho công tác học tập và
-                    nghiên cứu:
-                  </p>
+                    <FaBook className="me-2" /> {t("4. Tra Cứu Theo Sách & Bảng Đối Chiếu Song Song")}</h6>
+                  <p className="small text-muted mt-2 lh-base">{t("Hai tính năng cao cấp hỗ trợ đắc lực cho công tác học tập và nghiên cứu:")}</p>
                   <ul className="mb-0 small text-dark lh-lg ps-3">
                     <li>
-                      <b>Tính năng So sánh:</b> Nhấn nút <b>"+ So sánh"</b> dưới
-                      chân các thẻ cây để đưa chúng vào danh sách chờ. Sau đó
-                      nhấn nút <b>"So Sánh"</b> màu xanh hiện ra ở góc màn hình
-                      để mở bảng đối chiếu song song các đặc điểm lá, thân, hoa
-                      và công dụng trị liệu.
-                    </li>
+                      <b>{t("Tính năng So sánh:")}</b> {t("Nhấn nút")} <b>{t("\"+ So sánh\"")}</b> {t("dưới chân các thẻ cây để đưa chúng vào danh sách chờ. Sau đó nhấn nút")} <b>{t("\"So Sánh\"")}</b> {t("màu xanh hiện ra ở góc màn hình để mở bảng đối chiếu song song các đặc điểm lá, thân, hoa và công dụng trị liệu.")}</li>
                     <li>
-                      <b>Mẹo tìm theo trang sách:</b> Khi tìm kiếm theo số trang
-                      của bộ sách <i>"Cây cỏ Việt Nam" của GS. Phạm Hoàng Hộ</i>
-                      , do bản quét trang sách thực tế có thể lệch nhẹ từ 1 đến
-                      7 trang so với mục lục, bạn nên nới rộng khoảng trang ra
-                      (Ví dụ: nhập từ trang 45 đến 55 thay vì gõ đúng trang 50)
-                      để tìm thấy bản scan chính xác nhất.
-                    </li>
+                      <b>{t("Mẹo tìm theo trang sách:")}</b> {t("Khi tìm kiếm theo số trang của bộ sách")} <i>{t("\"Cây cỏ Việt Nam\" của GS. Phạm Hoàng Hộ")}</i>{t(", do bản quét trang sách thực tế có thể lệch nhẹ từ 1 đến 7 trang so với mục lục, bạn nên nới rộng khoảng trang ra (Ví dụ: nhập từ trang 45 đến 55 thay vì gõ đúng trang 50) để tìm thấy bản scan chính xác nhất.")}</li>
                   </ul>
                 </Card.Body>
               </Card>

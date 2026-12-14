@@ -1,3 +1,5 @@
+import { resolvePublicImage } from "./imagePreview";
+import { useLocale } from "../../i18n/useLocale";
 import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
 import { Badge } from "react-bootstrap";
@@ -16,6 +18,7 @@ const PartImageCarousel = ({
   onImageClick,
   isModalOpen,
 }) => {
+  const { t } = useLocale();
   const [swiperInstance, setSwiperInstance] = useState(null);
 
   // Lắng nghe biến isModalOpen để Tạm dừng / Tiếp tục
@@ -31,9 +34,7 @@ const PartImageCarousel = ({
 
   if (images.length === 0)
     return (
-      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed mt-3">
-        Chưa có dữ liệu hình ảnh cho bộ phận này.
-      </div>
+      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed mt-3">{t("Chưa có dữ liệu hình ảnh cho bộ phận này.")}</div>
     );
 
   return (
@@ -58,7 +59,7 @@ const PartImageCarousel = ({
             className={`position-relative rounded-3 overflow-hidden shadow-sm border cursor-zoom-in group-hover ${img.is_background ? "border-warning border-2" : ""}`}
             style={{ height: "140px" }}
             onClick={() =>
-              onImageClick(`${!img.is_external ? backendUrl : ""}${img.url}`)
+              onImageClick(resolvePublicImage(img.url, backendUrl))
             } // Gọi hàm từ component Cha
           >
             {img.is_background && (
@@ -66,12 +67,10 @@ const PartImageCarousel = ({
                 bg="warning"
                 text="dark"
                 className="position-absolute top-0 start-0 m-2 z-1 shadow-sm px-2"
-              >
-                ⭐ Ảnh bìa
-              </Badge>
+              >{t("⭐ Ảnh bìa")}</Badge>
             )}
             <PublicImage
-              src={`${!img.is_external ? backendUrl : ""}${img.url}`}
+              src={resolvePublicImage(img.url, backendUrl)}
               className="w-100 h-100 object-fit-cover transition-transform"
               alt="part"
             />

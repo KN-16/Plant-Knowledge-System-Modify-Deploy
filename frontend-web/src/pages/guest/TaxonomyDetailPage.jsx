@@ -1,6 +1,9 @@
+import { useLocale } from "../../i18n/useLocale";
+import usePublicDetail from "../../hooks/usePublicDetail";
+import useBotanicalTerms from "../../i18n/useBotanicalTerms";
 import PublicLoading from "../../components/common/PublicLoading";
 import PublicImage from "../../components/common/PublicImage";
-import React, { useState, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   Container,
   Row,
@@ -35,6 +38,7 @@ import publicService from "../../services/publicService";
 import { Helmet } from "react-helmet-async";
 
 const TaxonomyDetailPage = () => {
+  const { t, commonName, language } = useLocale();
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,9 +50,10 @@ const TaxonomyDetailPage = () => {
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
-  const [detailData, setDetailData] = useState(null);
-  const [uiMapping, setUiMapping] = useState({});
-  const [loading, setLoading] = useState(true);
+  const loadRecord = useCallback((signal) => publicService.getTaxonomyDetail(id, currentRank, signal), [id, currentRank]);
+  const trackView = useCallback(() => publicService.incrementTaxonomyView(id, currentRank), [id, currentRank]);
+  const { data: detailData, terms, loading, error, retry } = usePublicDetail(currentRank + ":" + id, loadRecord, trackView);
+  const uiMapping = useBotanicalTerms(terms);
   const [enlargedImg, setEnlargedImage] = useState(null);
 
   // State kiểm soát đóng mở Modal Hồ sơ khoa học nâng cao
@@ -67,39 +72,19 @@ const TaxonomyDetailPage = () => {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
-  useEffect(() => {
-    const fetchTaxonomyDetail = async () => {
-      setLoading(true);
-      try {
-        const sessionKey = `viewed_${currentRank}_${id}`;
-        const hasViewed = sessionStorage.getItem(sessionKey);
-
-        const shouldIncrement = !hasViewed;
-        if (shouldIncrement) {
-          sessionStorage.setItem(sessionKey, "true");
-        }
-        // Sử dụng hàm gọi API chi tiết đa bậc
-        const [res, mappingRes] = await Promise.all([
-          publicService.getTaxonomyDetail(id, currentRank, shouldIncrement),
-          publicService.getUIEnumMapping(),
-        ]);
-        setDetailData(res.data || res); // Phòng vệ an toàn cho cả 2 kiểu bọc dữ liệu của Axios
-        setUiMapping(mappingRes);
-      } catch (error) {
-        console.error("Lỗi trích xuất hồ sơ khoa học:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTaxonomyDetail();
-  }, [id, currentRank]);
-
   if (loading)
-    return <PublicLoading label="Đang tải chi tiết…" className="public-loading-page" data-guest-route-loading />;
+    return <PublicLoading label={t("Đang tải chi tiết…")} className="public-loading-page" data-guest-route-loading />;
+  if (error === "unavailable")
+    return (
+      <div className="text-center py-5" role="alert">
+        <p>{t("Tải chi tiết thất bại.")}</p>
+        <Button variant="outline-success" onClick={retry}>{t("Thử lại")}</Button>
+      </div>
+    );
   if (!detailData || !detailData.entity)
     return (
       <div className="text-center py-5">
-        <h4>Không tìm thấy dữ liệu cấp bậc phân loại thực vật.</h4>
+        <h4>{t("Không tìm thấy dữ liệu cấp bậc phân loại thực vật.")}</h4>
       </div>
     );
 
@@ -182,9 +167,7 @@ const TaxonomyDetailPage = () => {
             <div>
               <b className="text-success fs-5 fst-italic">
                 {nodeData?.scientific_name || (
-                  <span className="text-muted fw-normal fst-normal">
-                    Chưa xác định
-                  </span>
+                  <span className="text-muted fw-normal fst-normal">{t("Chưa xác định")}</span>
                 )}
               </b>
               {nodeData?.authority && (
@@ -192,21 +175,15 @@ const TaxonomyDetailPage = () => {
                   {nodeData.authority}
                 </small>
               )}
-              <div className="text-dark fw-bold small mt-1">
-                Tên gọi khác:{" "}
-                {nodeData?.common_name || (
-                  <span className="text-muted fst-italic fw-normal">
-                    Chưa cập nhật
-                  </span>
+              <div className="text-dark fw-bold small mt-1">{t("Tên gọi khác:")}{" "}
+                {commonName(nodeData) || (
+                  <span className="text-muted fst-italic fw-normal">{t("Chưa cập nhật")}</span>
                 )}
               </div>
               {nodeData?.canonical_name && (
-                <div className="text-muted small fst-italic mt-0.5">
-                  Danh pháp gốc:{" "}
+                <div className="text-muted small fst-italic mt-0.5">{t("Danh pháp gốc:")}{" "}
                   {nodeData.canonical_name || (
-                    <span className="text-muted fst-italic fw-normal">
-                      Chưa cập nhật
-                    </span>
+                    <span className="text-muted fst-italic fw-normal">{t("Chưa cập nhật")}</span>
                   )}
                 </div>
               )}
@@ -222,9 +199,7 @@ const TaxonomyDetailPage = () => {
                 );
               }}
               disabled={!nodeData}
-            >
-              Xem Chi Tiết
-            </Button>
+            >{t("Xem Chi Tiết")}</Button>
           </div>
           {nodeData?.description && (
             <div className="mt-2 text-muted small text-justify border-top pt-1 mt-2">
@@ -269,13 +244,12 @@ const TaxonomyDetailPage = () => {
             className="text-decoration-none text-muted p-0 d-flex align-items-center hover-text-success"
             onClick={() => navigate(-1)}
           >
-            <FaArrowLeft className="me-2" /> Trở về thư viện tra cứu
-          </Button>
+            <FaArrowLeft className="me-2" /> {t("Trở về thư viện tra cứu")}</Button>
         </Container>
       </div>
 
       <Helmet>
-        <title>{`PlantDB | Chi tiết ${entity.scientific_name}`}</title>
+        <title>{t("PlantDB | Chi tiết {0}", [entity.scientific_name])}</title>
       </Helmet>
 
       <Container>
@@ -305,8 +279,7 @@ const TaxonomyDetailPage = () => {
                   className="position-absolute bottom-0 end-0 m-3 bg-opacity-75 px-3 py-2 d-flex align-items-center"
                 >
                   <FaEye className="me-2 text-warning" />{" "}
-                  {entity.view_count || 0} Lượt xem
-                </Badge>
+                  {entity.view_count || 0} {t("Lượt xem")}</Badge>
               </Col>
 
               {/* KHỐI NỘI DUNG CHỮ GỒM TÁC GIẢ VÀ DANH SÁCH TÊN THƯỜNG GỌI */}
@@ -322,15 +295,13 @@ const TaxonomyDetailPage = () => {
                   <Badge
                     bg="info"
                     className="px-3 py-2 fw-medium shadow-sm text-capitalize"
-                  >
-                    Cấp bậc: {uiMapping.RANK_TYPE[currentRank] || currentRank}
+                  >{t("Cấp bậc:")} {uiMapping.RANK_TYPE?.[currentRank] || currentRank}
                   </Badge>
                   {/* <Badge bg={entity.is_recorded_in_vietnam ? "success" : "secondary"} className="px-3 py-2 fw-medium shadow-sm">
                                         {entity.is_recorded_in_vietnam ? "Ghi nhận tại Việt Nam" : "Chưa ghi nhận tại Việt Nam"}
                                     </Badge> */}
                   {currentRank === "species" && entity.species_type && (
-                    <Badge bg="dark" className="px-3 py-2 fw-medium shadow-sm">
-                      Phân loại:{" "}
+                    <Badge bg="dark" className="px-3 py-2 fw-medium shadow-sm">{t("Phân loại:")}{" "}
                       {uiMapping.SPECIES_TYPE?.[entity.species_type] ||
                         entity.species_type}
                     </Badge>
@@ -338,8 +309,7 @@ const TaxonomyDetailPage = () => {
 
                   {/* 🛠️ BỔ SUNG: Hiển thị phân hóa loại Thứ/Biến thể cho Variety */}
                   {currentRank === "variety" && entity.variant_type && (
-                    <Badge bg="dark" className="px-3 py-2 fw-medium shadow-sm">
-                      Kiểu thứ:{" "}
+                    <Badge bg="dark" className="px-3 py-2 fw-medium shadow-sm">{t("Kiểu thứ:")}{" "}
                       {uiMapping.VARIANT_TYPE?.[entity.variant_type] ||
                         entity.variant_type}
                     </Badge>
@@ -350,28 +320,25 @@ const TaxonomyDetailPage = () => {
                   {entity.scientific_name}
                 </h1>
                 {entity.canonical_name && (
-                  <h6 className="text-muted mb-3 font-monospace">
-                    Gốc: {entity.canonical_name}
+                  <h6 className="text-muted mb-3 font-monospace">{t("Gốc:")} {entity.canonical_name}
                   </h6>
                 )}
 
                 <Row className="g-3 border-top pt-3 mt-1">
                   <Col xs={12} sm={4} md={3}>
-                    <div className="text-muted small fw-bold mb-1">
-                      Tác giả công bố:
-                    </div>
+                    <div className="text-muted small fw-bold mb-1">{t("Tác giả công bố:")}</div>
                     <span className="text-dark fw-bold px-2.5 py-1.5 rounded bg-light d-inline-block mt-1 small">
-                      {entity.authority || "Chưa ghi nhận"}
+                      {entity.authority || t("Chưa ghi nhận")}
                     </span>
                   </Col>
 
                   {["vie", "eng", "other"].map((lang) => {
                     const langLabels = {
-                      vie: "Tiếng Việt",
-                      eng: "Tiếng Anh",
-                      other: "Khác/Đồng nghĩa",
+                      vie: t("Tiếng Việt"),
+                      eng: t("Tiếng Anh"),
+                      other: t("Khác/Đồng nghĩa"),
                     };
-                    const names = groupedCommonNames[lang] || [];
+                    const names = (language === "en" && lang !== "eng") ? [] : groupedCommonNames[lang] || [];
                     if (!names.length) return null;
                     return (
                       <Col xs={12} sm={4} md={3} key={lang}>
@@ -410,20 +377,19 @@ const TaxonomyDetailPage = () => {
             <Card className="border-0 shadow-sm rounded-4 mb-4 bg-success bg-opacity-10 border border-success border-opacity-25">
               <Card.Body className="p-4">
                 <h6 className="fw-bold text-success border-bottom border-success border-opacity-25 pb-3 mb-3">
-                  <FaDna className="me-2" /> Hệ Thống Phân Loại
-                </h6>
+                  <FaDna className="me-2" /> {t("Hệ Thống Phân Loại")}</h6>
 
                 {currentRank !== "phylum" && (
                   <div className="mb-2">
-                    <span className="text-muted small">Ngành (Phylum): </span>
+                    <span className="text-muted small">{t("Ngành (Phylum):")} </span>
                     <br />
                     <b className="text-dark fs-6">
-                      {chain.phylum?.scientific_name || "Chưa xác định"}
+                      {chain.phylum?.scientific_name || t("Chưa xác định")}
                     </b>
                     <br />
                     <i className="text-muted small">
-                      {chain.phylum?.common_name
-                        ? `(${chain.phylum.common_name})`
+                      {commonName(chain.phylum)
+                        ? `(${commonName(chain.phylum)})`
                         : ""}
                     </i>
                   </div>
@@ -433,15 +399,15 @@ const TaxonomyDetailPage = () => {
                   <>
                     <hr className="border-success border-opacity-25 my-2" />
                     <div className="mb-2">
-                      <span className="text-muted small">Lớp (Class): </span>
+                      <span className="text-muted small">{t("Lớp (Class):")} </span>
                       <br />
                       <b className="text-dark fs-6">
-                        {chain.class?.scientific_name || "Chưa xác định"}
+                        {chain.class?.scientific_name || t("Chưa xác định")}
                       </b>
                       <br />
                       <i className="text-muted small">
-                        {chain.class?.common_name
-                          ? `(${chain.class.common_name})`
+                        {commonName(chain.class)
+                          ? `(${commonName(chain.class)})`
                           : ""}
                       </i>
                     </div>
@@ -452,15 +418,15 @@ const TaxonomyDetailPage = () => {
                   <>
                     <hr className="border-success border-opacity-25 my-2" />
                     <div className="mb-2">
-                      <span className="text-muted small">Bộ (Order): </span>
+                      <span className="text-muted small">{t("Bộ (Order):")} </span>
                       <br />
                       <b className="text-dark fs-6">
-                        {chain.order?.scientific_name || "Chưa xác định"}
+                        {chain.order?.scientific_name || t("Chưa xác định")}
                       </b>
                       <br />
                       <i className="text-muted small">
-                        {chain.order?.common_name
-                          ? `(${chain.order.common_name})`
+                        {commonName(chain.order)
+                          ? `(${commonName(chain.order)})`
                           : ""}
                       </i>
                     </div>
@@ -473,15 +439,15 @@ const TaxonomyDetailPage = () => {
                   <>
                     <hr className="border-success border-opacity-25 my-2" />
                     <div className="mb-2">
-                      <span className="text-muted small">Họ (Family): </span>
+                      <span className="text-muted small">{t("Họ (Family):")} </span>
                       <br />
                       <b className="text-dark fs-6">
-                        {chain.family?.scientific_name || "Chưa xác định"}
+                        {chain.family?.scientific_name || t("Chưa xác định")}
                       </b>
                       <br />
                       <i className="text-muted small">
-                        {chain.family?.common_name
-                          ? `(${chain.family.common_name})`
+                        {commonName(chain.family)
+                          ? `(${commonName(chain.family)})`
                           : ""}
                       </i>
                     </div>
@@ -497,12 +463,12 @@ const TaxonomyDetailPage = () => {
                       <span className="text-muted small">Chi (Genus): </span>
                       <br />
                       <b className="text-dark fs-6">
-                        {chain.genus?.scientific_name || "Chưa xác định"}
+                        {chain.genus?.scientific_name || t("Chưa xác định")}
                       </b>
                       <br />
                       <i className="text-muted small">
-                        {chain.genus?.common_name
-                          ? `(${chain.genus.common_name})`
+                        {commonName(chain.genus)
+                          ? `(${commonName(chain.genus)})`
                           : ""}
                       </i>
                     </div>
@@ -512,17 +478,16 @@ const TaxonomyDetailPage = () => {
                   <>
                     <hr className="border-success border-opacity-25 my-2" />
                     <div className="mb-2">
-                      <span className="text-muted small">
-                        Loài Thực vật (Species):{" "}
+                      <span className="text-muted small">{t("Loài Thực vật (Species):")}{" "}
                       </span>
                       <br />
                       <b className="text-dark fs-6">
-                        {chain.species?.scientific_name || "Chưa xác định"}
+                        {chain.species?.scientific_name || t("Chưa xác định")}
                       </b>
                       <br />
                       <i className="text-muted small">
-                        {chain.species?.common_name
-                          ? `(${chain.species.common_name})`
+                        {commonName(chain.species)
+                          ? `(${commonName(chain.species)})`
                           : ""}
                       </i>
                     </div>
@@ -536,8 +501,7 @@ const TaxonomyDetailPage = () => {
                   onClick={() => setShowTaxonomyModal(true)}
                   disabled={currentRank === "phylum"}
                 >
-                  <FaInfoCircle className="me-2" /> Xem Hồ sơ Khoa học
-                </Button>
+                  <FaInfoCircle className="me-2" /> {t("Xem Hồ sơ Khoa học")}</Button>
               </Card.Body>
             </Card>
           </Col>
@@ -546,27 +510,18 @@ const TaxonomyDetailPage = () => {
           <Col lg={8} className="order-lg-1">
             {/* Khối Mô tả chung */}
             <Card className="border-0 shadow-sm rounded-4 mb-4 p-4 p-md-5 bg-white">
-              <h5 className="fw-bold text-success border-bottom pb-3 mb-3">
-                Đặc Điểm Mô Tả Chung
-              </h5>
+              <h5 className="fw-bold text-success border-bottom pb-3 mb-3">{t("Đặc Điểm Mô Tả Chung")}</h5>
               <p className="lh-lg text-dark text-justify">
                 {entity.description || (
-                  <span className="text-muted fst-italic">
-                    Chưa có thông tin văn bản mô tả khái quát.
-                  </span>
+                  <span className="text-muted fst-italic">{t("Chưa có thông tin văn bản mô tả khái quát.")}</span>
                 )}
               </p>
               {["species", "variety"].includes(currentRank) && (
                 <>
-                  <h5 className="fw-bold text-success border-bottom pb-3 mb-3 mt-4">
-                    Công dụng trị liệu & Dược tính đặc hữu:
-                  </h5>
+                  <h5 className="fw-bold text-success border-bottom pb-3 mb-3 mt-4">{t("Công dụng trị liệu & Dược tính đặc hữu:")}</h5>
                   <p className="lh-lg text-dark text-justify">
                     {entity.uses || (
-                      <span className="text-muted fst-italic">
-                        Chưa có thông tin về công dụng trị liệu và dược tính đặc
-                        hữu.
-                      </span>
+                      <span className="text-muted fst-italic">{t("Chưa có thông tin về công dụng trị liệu và dược tính đặc hữu.")}</span>
                     )}
                   </p>
                 </>
@@ -580,8 +535,7 @@ const TaxonomyDetailPage = () => {
                 onClick={() => toggleSection("images")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                  <FaImages className="me-3" /> Bộ sưu tập ảnh
-                </h5>
+                  <FaImages className="me-3" /> {t("Bộ sưu tập ảnh")}</h5>
                 {expandedSections.images ? (
                   <FaChevronUp className="text-muted" />
                 ) : (
@@ -601,9 +555,7 @@ const TaxonomyDetailPage = () => {
                     is_external={isExternalImage}
                   />
                 ) : (
-                  <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">
-                    Chưa có dữ liệu hình ảnh.
-                  </div>
+                  <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">{t("Chưa có dữ liệu hình ảnh.")}</div>
                 )}
               </Card.Body>
             </Card>
@@ -618,8 +570,7 @@ const TaxonomyDetailPage = () => {
                     onClick={() => toggleSection("leaf")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                      <FaLeaf className="me-3" /> Đặc Điểm Nhận Dạng Lá
-                    </h5>
+                      <FaLeaf className="me-3" /> {t("Đặc Điểm Nhận Dạng Lá")}</h5>
                     {expandedSections.leaf ? (
                       <FaChevronUp className="text-muted" />
                     ) : (
@@ -632,9 +583,7 @@ const TaxonomyDetailPage = () => {
                     {entity[leafModelname] ? (
                       <Row className="g-3">
                         <Col xs={6} md={3}>
-                          <small className="text-muted d-block mb-1">
-                            Kiểu cấu trúc lá
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Kiểu cấu trúc lá")}</small>
                           <b>
                             {uiMapping.LEAF_TYPE?.[
                               entity[leafModelname].leaf_type
@@ -644,9 +593,7 @@ const TaxonomyDetailPage = () => {
                           </b>
                         </Col>
                         <Col xs={6} md={3}>
-                          <small className="text-muted d-block mb-1">
-                            Hình dáng phiến
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Hình dáng phiến")}</small>
                           <b>
                             {uiMapping.LEAF_SHAPE?.[
                               entity[leafModelname].shape
@@ -656,9 +603,7 @@ const TaxonomyDetailPage = () => {
                           </b>
                         </Col>
                         <Col xs={6} md={3}>
-                          <small className="text-muted d-block mb-1">
-                            Cách sắp xếp
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Cách sắp xếp")}</small>
                           <b>
                             {uiMapping.LEAF_ARRANGEMENT?.[
                               entity[leafModelname].arrangement
@@ -668,9 +613,7 @@ const TaxonomyDetailPage = () => {
                           </b>
                         </Col>
                         <Col xs={6} md={3}>
-                          <small className="text-muted d-block mb-1">
-                            Mép lá
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Mép lá")}</small>
                           <b>
                             {uiMapping.LEAF_MARGIN?.[
                               entity[leafModelname].margin
@@ -680,44 +623,34 @@ const TaxonomyDetailPage = () => {
                           </b>
                         </Col>
                         <Col xs={6} md={4}>
-                          <small className="text-muted d-block mb-1">
-                            Dài lá (Min - Max)
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Dài lá (Min - Max)")}</small>
                           <b>
                             {entity[leafModelname].length_min || 0} -{" "}
                             {entity[leafModelname].length_max || 0} cm
                           </b>
                         </Col>
                         <Col xs={6} md={4}>
-                          <small className="text-muted d-block mb-1">
-                            Rộng lá (Min - Max)
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Rộng lá (Min - Max)")}</small>
                           <b>
                             {entity[leafModelname].width_min || 0} -{" "}
                             {entity[leafModelname].width_max || 0} cm
                           </b>
                         </Col>
                         <Col xs={12} md={4}>
-                          <small className="text-muted d-block mb-1">
-                            Chiều dài cuống
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Chiều dài cuống")}</small>
                           <b>
                             {entity[leafModelname].petiole_length || "-"} cm
                           </b>
                         </Col>
                         <Col xs={12} className="border-top pt-2">
-                          <small className="text-muted d-block mb-1">
-                            Mô tả chi tiết
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Mô tả chi tiết")}</small>
                           <span className="small text-justify d-block">
                             {entity[leafModelname].description || "-"}
                           </span>
                         </Col>
                       </Row>
                     ) : (
-                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">
-                        Chưa có dữ liệu chi tiết hình thái Lá.
-                      </div>
+                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">{t("Chưa có dữ liệu chi tiết hình thái Lá.")}</div>
                     )}
                   </Card.Body>
                 </Card>
@@ -729,8 +662,7 @@ const TaxonomyDetailPage = () => {
                     onClick={() => toggleSection("stem")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                      <FaTree className="me-3" /> Đặc Điểm Nhận Dạng Thân
-                    </h5>
+                      <FaTree className="me-3" /> {t("Đặc Điểm Nhận Dạng Thân")}</h5>
                     {expandedSections.stem ? (
                       <FaChevronUp className="text-muted" />
                     ) : (
@@ -743,9 +675,7 @@ const TaxonomyDetailPage = () => {
                     {entity[stemModelname] ? (
                       <Row className="g-3">
                         <Col xs={6} md={4}>
-                          <small className="text-muted d-block mb-1">
-                            Kiểu phân nhánh thân
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Kiểu phân nhánh thân")}</small>
                           <b>
                             {uiMapping.STEM_TYPE?.[
                               entity[stemModelname].stem_type
@@ -755,9 +685,7 @@ const TaxonomyDetailPage = () => {
                           </b>
                         </Col>
                         <Col xs={6} md={4}>
-                          <small className="text-muted d-block mb-1">
-                            Bề mặt vỏ
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Bề mặt vỏ")}</small>
                           <b>
                             {uiMapping.STEM_SURFACE?.[
                               entity[stemModelname].surface
@@ -767,33 +695,25 @@ const TaxonomyDetailPage = () => {
                           </b>
                         </Col>
                         <Col xs={6} md={4}>
-                          <small className="text-muted d-block mb-1">
-                            Màu sắc đặc trưng
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Màu sắc đặc trưng")}</small>
                           <b>{entity[stemModelname].color || "-"}</b>
                         </Col>
                         <Col xs={12}>
-                          <small className="text-muted d-block mb-1">
-                            Chiều cao cây (Min - Max)
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Chiều cao cây (Min - Max)")}</small>
                           <b>
                             {entity[stemModelname].height_min || 0} -{" "}
                             {entity[stemModelname].height_max || 0} m
                           </b>
                         </Col>
                         <Col xs={12} className="border-top pt-2">
-                          <small className="text-muted d-block mb-1">
-                            Mô tả sinh học thân
-                          </small>
+                          <small className="text-muted d-block mb-1">{t("Mô tả sinh học thân")}</small>
                           <span className="small text-justify d-block">
                             {entity[stemModelname].description || "-"}
                           </span>
                         </Col>
                       </Row>
                     ) : (
-                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">
-                        Chưa có dữ liệu chi tiết hình thái Thân.
-                      </div>
+                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">{t("Chưa có dữ liệu chi tiết hình thái Thân.")}</div>
                     )}
                   </Card.Body>
                 </Card>
@@ -803,9 +723,7 @@ const TaxonomyDetailPage = () => {
                     className="p-3 p-md-4 cursor-pointer d-flex justify-content-between align-items-center"
                     onClick={() => toggleSection("flower")}
                   >
-                    <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                      🌸 Đặc điểm nhận dạng Hoa
-                    </h5>
+                    <h5 className="fw-bold text-success mb-0 d-flex align-items-center">{t("🌸 Đặc điểm nhận dạng Hoa")}</h5>
                     {expandedSections.flower ? (
                       <FaChevronUp className="text-muted" />
                     ) : (
@@ -816,16 +734,12 @@ const TaxonomyDetailPage = () => {
                     className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.flower ? "d-none" : ""}`}
                   >
                     {!entity[flowerModelname] ? (
-                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">
-                        Chưa có dữ liệu chi tiết hình thái Hoa.
-                      </div>
+                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">{t("Chưa có dữ liệu chi tiết hình thái Hoa.")}</div>
                     ) : (
                       <>
                         <Row className="g-3">
                           <Col xs={6} md={4}>
-                            <small className="text-muted d-block mb-1">
-                              Cụm hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Cụm hoa")}</small>
                             <b>
                               {uiMapping.INFLORESCENCE?.[
                                 entity[flowerModelname].inflorescence
@@ -835,9 +749,7 @@ const TaxonomyDetailPage = () => {
                             </b>
                           </Col>
                           <Col xs={6} md={4}>
-                            <small className="text-muted d-block mb-1">
-                              Màu hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Màu hoa")}</small>
                             <b>
                               {entity[flowerModelname].color ||
                                 entity[flowerModelname].color ||
@@ -845,23 +757,17 @@ const TaxonomyDetailPage = () => {
                             </b>
                           </Col>
                           <Col xs={6} md={4}>
-                            <small className="text-muted d-block mb-1">
-                              Số cánh hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Số cánh hoa")}</small>
                             <b>{entity[flowerModelname].petal_count || "-"}</b>
                           </Col>
                           <Col xs={6} md={4}>
-                            <small className="text-muted d-block mb-1">
-                              Mùa hoa
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mùa hoa")}</small>
                             <b>
                               {entity[flowerModelname].blooming_season || "-"}
                             </b>
                           </Col>
                           <Col xs={12} className="border-top pt-2">
-                            <small className="text-muted d-block mb-1">
-                              Mô tả chi tiết
-                            </small>
+                            <small className="text-muted d-block mb-1">{t("Mô tả chi tiết")}</small>
                             <span className="small text-justify d-block">
                               {entity[flowerModelname].description || "-"}
                             </span>
@@ -883,9 +789,7 @@ const TaxonomyDetailPage = () => {
                     onClick={() => toggleSection("ho_special")}
                   >
                     <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                      <FaBook className="me-3" /> Dữ Liệu từ Sách Thầy Phạm
-                      Hoàng Hộ
-                    </h5>
+                      <FaBook className="me-3" /> {t("Dữ Liệu từ Sách Thầy Phạm Hoàng Hộ")}</h5>
                     {expandedSections.ho_special ? (
                       <FaChevronUp className="text-muted" />
                     ) : (
@@ -911,21 +815,15 @@ const TaxonomyDetailPage = () => {
                                   letterSpacing: "0.1px",
                                 }}
                               >
-                                <FaInfoCircle className="me-2 opacity-75" />{" "}
-                                Nguồn tài liệu trích dẫn
-                              </h6>
+                                <FaInfoCircle className="me-2 opacity-75" />{" "}{t("Nguồn tài liệu trích dẫn")}</h6>
                               <Row className="g-3 text-dark small">
                                 {/* 🛠️ BỔ SUNG: Trường tên sách cố định */}
                                 <Col xs={12} md={4}>
                                   <div
                                     className="text-muted mb-0.5"
                                     style={{ fontSize: "0.78rem" }}
-                                  >
-                                    Tên tác phẩm (Book):
-                                  </div>
-                                  <b className="fs-6 text-dark">
-                                    Cây cỏ Việt Nam
-                                  </b>
+                                  >{t("Tên tác phẩm (Book):")}</div>
+                                  <b className="fs-6 text-dark">{t("Cây cỏ Việt Nam")}</b>
                                 </Col>
 
                                 {/* Co lại md={3} thành md={2} để nhường chỗ cho tên sách */}
@@ -933,16 +831,12 @@ const TaxonomyDetailPage = () => {
                                   <div
                                     className="text-muted mb-0.5"
                                     style={{ fontSize: "0.78rem" }}
-                                  >
-                                    Tập sách (Volume):
-                                  </div>
+                                  >{t("Tập sách (Volume):")}</div>
                                   <b className="fs-6 text-success">
                                     {pageImageObj?.volume ? (
-                                      `Tập ${pageImageObj.volume}`
+                                      t("Tập {0}", [pageImageObj.volume])
                                     ) : (
-                                      <span className="text-muted fw-normal fst-italic">
-                                        Chưa rõ tập
-                                      </span>
+                                      <span className="text-muted fw-normal fst-italic">{t("Chưa rõ tập")}</span>
                                     )}
                                   </b>
                                 </Col>
@@ -971,16 +865,12 @@ const TaxonomyDetailPage = () => {
                                   <div
                                     className="text-muted mb-0.5"
                                     style={{ fontSize: "0.78rem" }}
-                                  >
-                                    Địa danh phân bố nội địa:
-                                  </div>
+                                  >{t("Địa danh phân bố nội địa:")}</div>
                                   <span className="fw-bold text-dark">
                                     {hoDatum.locations?.length > 0 ? (
                                       hoDatum.locations.join(", ")
                                     ) : (
-                                      <span className="text-muted fw-normal fst-italic">
-                                        Chưa rõ
-                                      </span>
+                                      <span className="text-muted fw-normal fst-italic">{t("Chưa rõ")}</span>
                                     )}
                                   </span>
                                 </Col>
@@ -998,13 +888,13 @@ const TaxonomyDetailPage = () => {
                                     border: "1px solid #e2e8f0",
                                   }}
                                   onClick={() => setEnlargedImage(bookScanUrl)}
-                                  title="Nhấp để xem bản scan độ phân giải cao"
+                                  title={t("Nhấp để xem bản scan độ phân giải cao")}
                                 >
                                   <PublicImage
                                     src={bookPreviewUrl}
                                     preview="icon"
                                     className="w-100 h-100 object-fit-cover transition-transform"
-                                    alt="Bản scan sách thầy Hộ"
+                                    alt={t("Bản scan sách thầy Hộ")}
                                   />
                                   <div className="position-absolute top-50 start-50 translate-middle text-white opacity-0 icon-zoom transition-opacity z-2">
                                     <FaSearchPlus size={20} />
@@ -1024,17 +914,13 @@ const TaxonomyDetailPage = () => {
                                 className="text-success small fw-bold mb-2 d-flex align-items-center"
                                 style={{ fontSize: "0.82rem" }}
                               >
-                                <FaTree className="me-2 opacity-75" /> DẠNG SỐNG
-                                VÀ HÌNH THÁI THÂN, RỄ
-                              </div>
+                                <FaTree className="me-2 opacity-75" /> {t("DẠNG SỐNG VÀ HÌNH THÁI THÂN, RỄ")}</div>
                               <p
                                 className="small text-dark mb-0 text-justify lh-lg"
                                 style={{ color: "#2d3748" }}
                               >
                                 {hoDatum.habit_stem_root || (
-                                  <span className="text-muted fst-italic opacity-75">
-                                    Chưa cập nhật dữ liệu sinh học thân rễ.
-                                  </span>
+                                  <span className="text-muted fst-italic opacity-75">{t("Chưa cập nhật dữ liệu sinh học thân rễ.")}</span>
                                 )}
                               </p>
                             </div>
@@ -1046,17 +932,13 @@ const TaxonomyDetailPage = () => {
                                 className="text-success small fw-bold mb-2 d-flex align-items-center"
                                 style={{ fontSize: "0.82rem" }}
                               >
-                                <FaLeaf className="me-2 opacity-75" /> ĐẶC ĐIỂM
-                                HÌNH THÁI LÁ
-                              </div>
+                                <FaLeaf className="me-2 opacity-75" /> {t("ĐẶC ĐIỂM HÌNH THÁI LÁ")}</div>
                               <p
                                 className="small text-dark mb-0 text-justify lh-lg"
                                 style={{ color: "#2d3748" }}
                               >
                                 {hoDatum.leaves || (
-                                  <span className="text-muted fst-italic opacity-75">
-                                    Chưa cập nhật dữ liệu sinh học lá.
-                                  </span>
+                                  <span className="text-muted fst-italic opacity-75">{t("Chưa cập nhật dữ liệu sinh học lá.")}</span>
                                 )}
                               </p>
                             </div>
@@ -1068,18 +950,13 @@ const TaxonomyDetailPage = () => {
                                 className="text-success small fw-bold mb-2 d-flex align-items-center"
                                 style={{ fontSize: "0.82rem" }}
                               >
-                                <FaPalette className="me-2 opacity-75" /> ĐẶC
-                                ĐIỂM SINH SẢN (BÀO TỬ/HOA/QUẢ)
-                              </div>
+                                <FaPalette className="me-2 opacity-75" /> {t("ĐẶC ĐIỂM SINH SẢN (BÀO TỬ/HOA/QUẢ)")}</div>
                               <p
                                 className="small text-dark mb-0 text-justify lh-lg"
                                 style={{ color: "#2d3748" }}
                               >
                                 {hoDatum.reproduction || (
-                                  <span className="text-muted fst-italic opacity-75">
-                                    Chưa cập nhật dữ liệu hình thái cơ quan sinh
-                                    sản.
-                                  </span>
+                                  <span className="text-muted fst-italic opacity-75">{t("Chưa cập nhật dữ liệu hình thái cơ quan sinh sản.")}</span>
                                 )}
                               </p>
                             </div>
@@ -1091,18 +968,13 @@ const TaxonomyDetailPage = () => {
                                 className="text-success small fw-bold mb-2 d-flex align-items-center"
                                 style={{ fontSize: "0.82rem" }}
                               >
-                                <FaInfoCircle className="me-2 opacity-75" /> MÙA
-                                HOA QUẢ / CHU KỲ SINH TRƯỞNG
-                              </div>
+                                <FaInfoCircle className="me-2 opacity-75" /> {t("MÙA HOA QUẢ / CHU KỲ SINH TRƯỞNG")}</div>
                               <p
                                 className="small text-dark mb-0 text-justify lh-lg"
                                 style={{ color: "#2d3748" }}
                               >
                                 {hoDatum.phenology || (
-                                  <span className="text-muted fst-italic opacity-75">
-                                    Chưa cập nhật thông tin chu kỳ sinh trưởng
-                                    học.
-                                  </span>
+                                  <span className="text-muted fst-italic opacity-75">{t("Chưa cập nhật thông tin chu kỳ sinh trưởng học.")}</span>
                                 )}
                               </p>
                             </div>
@@ -1114,18 +986,13 @@ const TaxonomyDetailPage = () => {
                                 className="text-success small fw-bold mb-2 d-flex align-items-center"
                                 style={{ fontSize: "0.82rem" }}
                               >
-                                <FaGlobeAsia className="me-2 opacity-75" /> MÔI
-                                TRƯỜNG SỐNG & SINH THÁI HỌC
-                              </div>
+                                <FaGlobeAsia className="me-2 opacity-75" /> {t("MÔI TRƯỜNG SỐNG & SINH THÁI HỌC")}</div>
                               <p
                                 className="small text-dark mb-0 text-justify lh-lg"
                                 style={{ color: "#2d3748" }}
                               >
                                 {hoDatum.habitat_ecology || (
-                                  <span className="text-muted fst-italic opacity-75">
-                                    Chưa có thông tin văn bản đặc tính sinh
-                                    thái.
-                                  </span>
+                                  <span className="text-muted fst-italic opacity-75">{t("Chưa có thông tin văn bản đặc tính sinh thái.")}</span>
                                 )}
                               </p>
                             </div>
@@ -1133,9 +1000,7 @@ const TaxonomyDetailPage = () => {
                         </Row>
                       </div>
                     ) : (
-                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">
-                        Chưa có dữ liệu trích xuất từ sách Thầy Phạm Hoàng Hộ.
-                      </div>
+                      <div className="text-muted small fst-italic py-3 bg-light rounded text-center border border-dashed">{t("Chưa có dữ liệu trích xuất từ sách Thầy Phạm Hoàng Hộ.")}</div>
                     )}
                   </Card.Body>
                 </Card>
@@ -1149,8 +1014,7 @@ const TaxonomyDetailPage = () => {
                 onClick={() => toggleSection("history")}
               >
                 <h5 className="fw-bold text-success mb-0 d-flex align-items-center">
-                  <FaHistory className="me-3" /> Lịch Sử Danh Pháp & Đồng Danh
-                </h5>
+                  <FaHistory className="me-3" /> {t("Lịch Sử Danh Pháp & Đồng Danh")}</h5>
                 {expandedSections.history ? (
                   <FaChevronUp className="text-muted" />
                 ) : (
@@ -1161,10 +1025,7 @@ const TaxonomyDetailPage = () => {
                 className={`p-3 p-md-4 border-top bg-light bg-opacity-20 ${!expandedSections.history ? "d-none" : ""}`}
               >
                 {taxonomyHistory.length === 0 ? (
-                  <div className="text-muted small fst-italic py-2">
-                    Hồ sơ danh pháp hiện tại chưa ghi nhận sự biến động hoặc
-                    đồng danh lịch sử.
-                  </div>
+                  <div className="text-muted small fst-italic py-2">{t("Hồ sơ danh pháp hiện tại chưa ghi nhận sự biến động hoặc đồng danh lịch sử.")}</div>
                 ) : (
                   <div className="timeline-wrapper ps-2 py-2">
                     {taxonomyHistory.map((hist, idx) => (
@@ -1195,8 +1056,7 @@ const TaxonomyDetailPage = () => {
                           )}
                         </div>
                         {hist.canonical_name && (
-                          <small className="text-muted d-block font-monospace">
-                            Tên gốc: {hist.canonical_name}
+                          <small className="text-muted d-block font-monospace">{t("Tên gốc:")} {hist.canonical_name}
                           </small>
                         )}
                         {hist.externalIds && hist.externalIds.length > 0 && (
@@ -1234,8 +1094,7 @@ const TaxonomyDetailPage = () => {
           className="bg-success text-white border-0 py-3"
         >
           <Modal.Title className="fw-bold d-flex align-items-center fs-5">
-            <FaDna className="me-2 text-warning" /> Hồ Sơ Hệ Thống Phân Loại Học
-          </Modal.Title>
+            <FaDna className="me-2 text-warning" /> {t("Hồ Sơ Hệ Thống Phân Loại Học")}</Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-0 max-vh-75 overflow-y-auto custom-scrollbar">
           <Table
@@ -1246,28 +1105,28 @@ const TaxonomyDetailPage = () => {
           >
             <tbody>
               {renderTaxonomyRow(
-                "Ngành Thực vật",
+                t("Ngành Thực vật"),
                 "phylum",
                 chain.phylum,
                 "phylum_id",
               )}
               {!["class", "phylum"].includes(currentRank) &&
                 renderTaxonomyRow(
-                  "Lớp Thực vật",
+                  t("Lớp Thực vật"),
                   "class",
                   chain.class,
                   "class_id",
                 )}
               {!["order", "class", "phylum"].includes(currentRank) &&
                 renderTaxonomyRow(
-                  "Bộ Thực vật",
+                  t("Bộ Thực vật"),
                   "order",
                   chain.order,
                   "order_id",
                 )}
               {!["family", "order", "class", "phylum"].includes(currentRank) &&
                 renderTaxonomyRow(
-                  "Họ Thực vật",
+                  t("Họ Thực vật"),
                   "family",
                   chain.family,
                   "family_id",
@@ -1276,14 +1135,14 @@ const TaxonomyDetailPage = () => {
                 currentRank,
               ) &&
                 renderTaxonomyRow(
-                  "Chi Thực vật",
+                  t("Chi Thực vật"),
                   "genus",
                   chain.genus,
                   "genus_id",
                 )}
               {currentRank === "variety" &&
                 renderTaxonomyRow(
-                  "Loài Thực vật",
+                  t("Loài Thực vật"),
                   "species",
                   chain.species,
                   "species_id",

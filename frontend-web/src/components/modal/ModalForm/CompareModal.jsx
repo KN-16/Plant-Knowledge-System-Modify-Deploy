@@ -1,3 +1,5 @@
+import { resolvePublicImage } from "../../common/imagePreview";
+import { useLocale } from "../../../i18n/useLocale";
 import PublicImage from "../../common/PublicImage";
 import React, { useState } from "react";
 import { Modal, Table, Button, Badge } from "react-bootstrap";
@@ -22,6 +24,7 @@ const CompareModal = ({
   backendUrl,
   uiMapping,
 }) => {
+  const { t, commonName } = useLocale();
   // Hàm hỗ trợ render dữ liệu trống
   const renderData = (data, suffix = "", prefix = "") => {
     if (data === null || data === undefined || data === "")
@@ -56,16 +59,14 @@ const CompareModal = ({
     >
       <Modal.Header closeButton className="bg-success text-white border-0 py-3">
         <Modal.Title className="fw-bold d-flex align-items-center fs-5">
-          <FaSeedling className="me-2 text-warning" /> So Sánh Hình Thái Thực
-          Vật
-        </Modal.Title>
+          <FaSeedling className="me-2 text-warning" /> {t("So Sánh Hình Thái Thực Vật")}</Modal.Title>
       </Modal.Header>
 
       {/* Modal Body không có padding để Table full viền */}
       <Modal.Body
         tabIndex={0}
         role="region"
-        aria-label="Bảng so sánh thực vật"
+        aria-label={t("Bảng so sánh thực vật")}
         className="p-0 bg-light custom-scrollbar overflow-auto"
         style={{ maxHeight: "85vh" }}
       >
@@ -81,10 +82,8 @@ const CompareModal = ({
                 className="text-start align-bottom p-3 bg-light border-end-0"
                 style={{ minWidth: "200px", width: "20%" }}
               >
-                <h6 className="fw-bold text-success mb-0">Tiêu chí so sánh</h6>
-                <div className="text-muted small fw-normal mt-1">
-                  Đối chiếu {compareData.length} mẫu vật
-                </div>
+                <h6 className="fw-bold text-success mb-0">{t("Tiêu chí so sánh")}</h6>
+                <div className="text-muted small fw-normal mt-1">{t("Đối chiếu")} {compareData.length} {t("mẫu vật")}</div>
               </th>
 
               {compareData.map((item) => (
@@ -102,7 +101,7 @@ const CompareModal = ({
                     className="position-absolute top-0 end-0 rounded-circle p-0 d-flex align-items-center justify-content-center shadow-sm m-2 transition-all hover-scale"
                     style={{ width: "26px", height: "26px", zIndex: 10 }}
                     onClick={() => onRemoveItem(item)}
-                    title="Xóa khỏi so sánh"
+                    title={t("Xóa khỏi so sánh")}
                   >
                     <FaTimes size={12} />
                   </Button>
@@ -115,10 +114,10 @@ const CompareModal = ({
                     <PublicImage
                       src={
                         item.PlantImages?.length > 0
-                          ? `${backendUrl}${item.PlantImages[0].url}`
+                          ? resolvePublicImage(item.PlantImages[0].url, backendUrl)
                           : "/default-plant.png"
                       }
-                      alt={item.common_name}
+                      alt={commonName(item)}
                       style={{
                         width: "100%",
                         height: "100%",
@@ -132,7 +131,7 @@ const CompareModal = ({
                     {item.Species?.scientific_name}
                   </Badge>
                   <h6 className="fw-bold text-dark mb-1 lh-base">
-                    {item.common_name || item.variety_name}
+                    {commonName(item) || item.variety_name}
                   </h6>
                 </th>
               ))}
@@ -152,8 +151,7 @@ const CompareModal = ({
               >
                 <div className="d-flex justify-content-between align-items-center">
                   <span>
-                    <FaDna className="me-2" /> Thông tin chung & Phân loại
-                  </span>
+                    <FaDna className="me-2" /> {t("Thông tin chung & Phân loại")}</span>
                   {expandedGroups.general ? (
                     <FaChevronUp className="text-muted" />
                   ) : (
@@ -165,12 +163,10 @@ const CompareModal = ({
             {expandedGroups.general && (
               <>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Họ (Family)
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Họ (Family)")}</td>
                   {compareData.map((item) => (
                     <td key={`fam-${item.variety_id}`}>
-                      {renderData(item.Species?.Genus?.Family?.vietnamese_name)}{" "}
+                      {renderData(commonName(item.Species?.Genus?.Family))}{" "}
                       <br />
                       <small className="text-muted fst-italic">
                         {item.Species?.Genus?.Family?.scientific_name}
@@ -184,7 +180,7 @@ const CompareModal = ({
                   </td>
                   {compareData.map((item) => (
                     <td key={`gen-${item.variety_id}`}>
-                      {renderData(item.Species?.Genus?.vietnamese_name)} <br />
+                      {renderData(commonName(item.Species?.Genus))} <br />
                       <small className="text-muted fst-italic">
                         {item.Species?.Genus?.scientific_name}
                       </small>
@@ -192,12 +188,10 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Loài (Species)
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Loài (Species)")}</td>
                   {compareData.map((item) => (
                     <td key={`sp-${item.variety_id}`}>
-                      {renderData(item.Species?.vietnamese_name)} <br />
+                      {renderData(commonName(item.Species))} <br />
                       <small className="text-muted fst-italic">
                         {item.Species?.scientific_name}
                       </small>
@@ -205,9 +199,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Dạng sống
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Dạng sống")}</td>
                   {compareData.map((item) => (
                     <td key={`lf-${item.variety_id}`}>
                       {renderData(
@@ -219,35 +211,31 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Có hoa{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Có hoa")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lf-${item.variety_id}`}>
-                      {renderData(item.is_flowering ? "Có" : "Không")}
+                      {renderData(item.is_flowering ? t("Có") : t("Không"))}
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Có quả{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Có quả")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lf-${item.variety_id}`}>
-                      {renderData(item.is_fruiting ? "Có" : "Không")}
+                      {renderData(item.is_fruiting ? t("Có") : t("Không"))}
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Đặc điểm nhận dạng
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm nhận dạng")}</td>
                   {compareData.map((item) => (
                     <td
                       key={`df-${item.variety_id}`}
                       className="text-start small px-3"
                     >
-                      {renderData(item.distinctive_feature)}
+                      {renderData(item.description)}
                     </td>
                   ))}
                 </tr>
@@ -266,8 +254,7 @@ const CompareModal = ({
               >
                 <div className="d-flex justify-content-between align-items-center">
                   <span>
-                    <FaLeaf className="me-2" /> Đặc điểm Hình thái Lá
-                  </span>
+                    <FaLeaf className="me-2" /> {t("Đặc điểm Hình thái Lá")}</span>
                   {expandedGroups.leaf ? (
                     <FaChevronUp className="text-muted" />
                   ) : (
@@ -279,9 +266,7 @@ const CompareModal = ({
             {expandedGroups.leaf && (
               <>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Kiểu lá
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Kiểu lá")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(
@@ -293,9 +278,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Hình dáng
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Hình dáng")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(
@@ -307,9 +290,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Cách mọc
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Cách mọc")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(
@@ -323,9 +304,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Mép lá
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Mép lá")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(
@@ -337,8 +316,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Dài tối thiểu{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Dài tối thiểu")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
@@ -351,8 +329,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Dài tối đa{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Dài tối đa")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
@@ -365,8 +342,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Rộng tối thiểu{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Rộng tối thiểu")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
@@ -379,8 +355,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Rộng tối đa{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Rộng tối đa")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
@@ -393,8 +368,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Độ dài cuống lá{" "}
+                  <td className="text-start fw-bold bg-light text-muted">{t("Độ dài cuống lá")}{" "}
                   </td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
@@ -407,9 +381,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Đặc điểm lá
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm lá")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(item.MorphologyLeaf?.description)}
@@ -431,8 +403,7 @@ const CompareModal = ({
               >
                 <div className="d-flex justify-content-between align-items-center">
                   <span>
-                    <FaTree className="me-2" /> Đặc điểm Hình thái Thân
-                  </span>
+                    <FaTree className="me-2" /> {t("Đặc điểm Hình thái Thân")}</span>
                   {expandedGroups.stem ? (
                     <FaChevronUp className="text-muted" />
                   ) : (
@@ -444,9 +415,7 @@ const CompareModal = ({
             {expandedGroups.stem && (
               <>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Kiểu thân
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Kiểu thân")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(
@@ -458,9 +427,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Bề mặt thân
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Bề mặt thân")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(
@@ -472,9 +439,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Màu sắc
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Màu sắc")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(item.MorphologyStem?.color)}
@@ -482,9 +447,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Chiều cao tối thiểu
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Chiều cao tối thiểu")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(item.MorphologyStem?.height_min, "cm")}
@@ -492,9 +455,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Chiều cao tối đa
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Chiều cao tối đa")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(item.MorphologyStem?.height_max, "cm")}
@@ -502,9 +463,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Đặc điểm thân
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm thân")}</td>
                   {compareData.map((item) => (
                     <td key={`lt-${item.variety_id}`}>
                       {renderData(item.MorphologyStem?.description)}
@@ -526,8 +485,7 @@ const CompareModal = ({
               >
                 <div className="d-flex justify-content-between align-items-center">
                   <span>
-                    <FaPalette className="me-2" /> Đặc điểm Hình thái Hoa
-                  </span>
+                    <FaPalette className="me-2" /> {t("Đặc điểm Hình thái Hoa")}</span>
                   {expandedGroups.flower ? (
                     <FaChevronUp className="text-muted" />
                   ) : (
@@ -539,9 +497,7 @@ const CompareModal = ({
             {expandedGroups.flower && (
               <>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Cụm hoa (Inflorescence)
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Cụm hoa (Inflorescence)")}</td>
                   {compareData.map((item) => (
                     <td key={`finfl-${item.variety_id}`}>
                       {renderData(
@@ -555,9 +511,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Màu sắc hoa
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Màu sắc hoa")}</td>
                   {compareData.map((item) => (
                     <td key={`fcol-${item.variety_id}`}>
                       {renderData(item.MorphologyFlower?.color)}
@@ -565,9 +519,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Số cánh hoa
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Số cánh hoa")}</td>
                   {compareData.map((item) => (
                     <td key={`fpetal-${item.variety_id}`}>
                       {renderData(item.MorphologyFlower?.petal_count)}
@@ -575,9 +527,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Mùa hoa nở
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Mùa hoa nở")}</td>
                   {compareData.map((item) => (
                     <td key={`fbloom-${item.variety_id}`}>
                       {renderData(item.MorphologyFlower?.blooming_season)}
@@ -585,9 +535,7 @@ const CompareModal = ({
                   ))}
                 </tr>
                 <tr>
-                  <td className="text-start fw-bold bg-light text-muted">
-                    Đặc điểm hoa
-                  </td>
+                  <td className="text-start fw-bold bg-light text-muted">{t("Đặc điểm hoa")}</td>
                   {compareData.map((item) => (
                     <td key={`fl-${item.variety_id}`}>
                       {renderData(item.MorphologyFlower?.description)}
