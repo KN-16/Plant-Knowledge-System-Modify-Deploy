@@ -21,12 +21,33 @@ html:has([data-library-results][aria-busy="true"]) {
 }
 
 .public-card-skeleton-image {
+  position: relative;
+  overflow: hidden;
   height: 240px;
   background: #e9efeb;
 }
 
 .public-card-skeleton-footer {
   height: 53px;
+  background-image: linear-gradient(#eaf0ec, #eaf0ec), linear-gradient(#eaf0ec, #eaf0ec);
+  background-size: 34% 9px, 19% 9px;
+  background-position: left 16px center, right 16px center;
+  background-repeat: no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .public-card-skeleton-image::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 25%, #fff6 50%, transparent 75%);
+    transform: translateX(-100%);
+    animation: library-skeleton-sweep 1.4s 180ms ease-in-out 2;
+  }
+}
+
+@keyframes library-skeleton-sweep {
+  to { transform: translateX(100%); }
 }
 
 .guest-layout #gioi-thieu,

@@ -1,0 +1,46 @@
+.public-image-frame {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: middle;
+  background-color: #edf3ee;
+}
+
+.public-image-frame::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(46%, 76px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff url("/default-plant.png") center / 68% auto no-repeat;
+  pointer-events: none;
+}
+
+.public-image-frame .public-image-content {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: inherit;
+  object-position: inherit;
+  opacity: 0;
+}
+
+.public-image-frame[data-image-state="loaded"]::before {
+  opacity: 0;
+}
+
+.public-image-frame[data-image-state="loaded"] .public-image-content {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .public-image-frame::before,
+  .public-image-frame .public-image-content {
+    transition: opacity 180ms ease-out;
+  }
+}

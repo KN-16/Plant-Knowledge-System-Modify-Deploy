@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import useNearViewport from "../../hooks/useNearViewport";
 import { getBackendImagePreview, getImagePreview, PLACEHOLDER } from "./imagePreview";
+import "./PublicImage.css";
 
 const smallScreen = typeof window === "undefined" ? null : window.matchMedia("(max-width: 575px)");
 
@@ -40,9 +41,12 @@ function ImageWithFallback({
   preview = "card",
   loading = "lazy",
   alt = "",
+  className = "",
+  style,
   ...props
 }) {
   const [failedStage, setFailedStage] = useState(null);
+  const [decodedSource, setDecodedSource] = useState(null);
   const [ref, ready] = useNearViewport(loading === "lazy");
   const compact = useSyncExternalStore(subscribeToPreviewPreference, preferCompactImages);
 
@@ -58,25 +62,52 @@ function ImageWithFallback({
       ? backend
       : direct;
   const { src, srcSet, sizes } = source;
+  const imageKey = srcSet || src;
+  const isPlaceholder = src === PLACEHOLDER;
+  const imageState = isPlaceholder ? "fallback" : decodedSource === imageKey ? "loaded" : "pending";
+
+  useEffect(() => {
+    if (failedStage !== "final") return;
+    const retry = () => setFailedStage(null);
+    window.addEventListener("online", retry, { once: true });
+    return () => window.removeEventListener("online", retry);
+  }, [failedStage]);
+
+  function handleLoad(event) {
+    const image = event.currentTarget;
+    const reveal = () => {
+      if (image.isConnected && image.naturalWidth > 0) setDecodedSource(imageKey);
+    };
+    if (typeof image.decode === "function") void image.decode().then(reveal, reveal);
+    else reveal();
+  }
 
   function handleError() {
+    setDecodedSource(null);
     if (!useBackend && hasProviderPreview && backend) setFailedStage("provider");
     else setFailedStage("final");
   }
 
   return (
-    <img
-      {...props}
+    <span
       ref={ref}
-      alt={alt}
-      src={ready ? src : undefined}
-      srcSet={ready ? srcSet : undefined}
-      sizes={ready && srcSet ? sizes : undefined}
-      loading={loading}
-      decoding="async"
-      onError={
-        src === PLACEHOLDER ? undefined : handleError
-      }
-    />
+      className={`public-image-frame ${className}`}
+      style={style}
+      data-image-state={imageState}
+    >
+      <img
+        {...props}
+        key={imageKey}
+        className="public-image-content"
+        alt={alt}
+        src={ready && !isPlaceholder ? src : undefined}
+        srcSet={ready ? srcSet : undefined}
+        sizes={ready && srcSet ? sizes : undefined}
+        loading={loading}
+        decoding="async"
+        onLoad={isPlaceholder ? undefined : handleLoad}
+        onError={isPlaceholder ? undefined : handleError}
+      />
+    </span>
   );
 }
