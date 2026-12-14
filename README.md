@@ -13,8 +13,8 @@ Frontend React/Vite gọi API Express để đọc và cập nhật dữ liệu 
 
 | Nhánh | Nội dung | Môi trường |
 | --- | --- | --- |
-| [`main`](https://github.com/KN-16/Plant-Knowledge-System-Modify-Deploy/tree/main) | Mã nguồn trong `frontend-web/` và `backend-web/`, Docker Compose và tài liệu | Phát triển và chạy cả ứng dụng |
-| [`frontend`](https://github.com/KN-16/Plant-Knowledge-System-Modify-Deploy/tree/frontend) | Mã từ `frontend-web/` ở thư mục gốc cùng cấu hình chuyển tiếp Vercel | Vercel |
+| [`main`](https://github.com/KN-16/Plant-Knowledge-System-Modify-Deploy/tree/main) | Mã nguồn trong `frontend-web/` và `backend-web/`, Docker Compose và tài liệu | Vercel Production (`frontend-web`), Docker Compose |
+| [`frontend`](https://github.com/KN-16/Plant-Knowledge-System-Modify-Deploy/tree/frontend) | Mã từ `frontend-web/` ở thư mục gốc cùng cấu hình chuyển tiếp Vercel | Triển khai frontend độc lập từ thư mục gốc |
 | [`backend`](https://github.com/KN-16/Plant-Knowledge-System-Modify-Deploy/tree/backend) | Mã từ `backend-web/` ở thư mục gốc cùng lệnh chuẩn bị ảnh sách | Render |
 
 Cập nhật mã nguồn trên `main` rồi đồng bộ phần frontend sang `frontend` và phần backend sang `backend`. Nhánh `backend` tải và giải nén `uploads.zip` trong bước build Render, sau đó khởi động API bằng `npm start`.
