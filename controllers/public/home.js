@@ -1,5 +1,6 @@
 import { indexCommonNames } from "./commonNames.js";
-import { Op } from "sequelize";
+import { Op, QueryTypes } from "sequelize";
+import sequelize from "../../config/database.js";
 import {
   Phylum,
   Class,
@@ -278,8 +279,33 @@ export const getHomeData = async (req, res, next) => {
   }
 };
 
-export const checkHealth = (req, res) => {
+const databasePingWindowMs = 10 * 60 * 1000;
+const maxDatabasePings = 4;
+let databasePingTimes = [];
+let databasePingInProgress = false;
+
+async function pingDatabase() {
+  if (databasePingInProgress) return;
+
+  const now = performance.now();
+  databasePingTimes = databasePingTimes.filter((time) => now - time < databasePingWindowMs);
+  if (databasePingTimes.length >= maxDatabasePings) return;
+
+  databasePingTimes.push(now);
+  databasePingInProgress = true;
+  try {
+    await sequelize.query("SELECT 1", { type: QueryTypes.SELECT });
+  } catch (error) {
+    console.warn("Database health ping failed:", error.parent?.code || error.name);
+  } finally {
+    databasePingInProgress = false;
+  }
+}
+
+export const checkHealth = (_req, res) => {
+  void pingDatabase();
   return res
+    .set("Cache-Control", "no-store")
     .status(200)
     .json({ success: true, message: "Server is running smoothly." });
 };
