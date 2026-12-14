@@ -1,3 +1,4 @@
+import PublicLoading from "../../components/common/PublicLoading";
 import PublicImage from "../../components/common/PublicImage";
 import React, { useState, useEffect } from "react";
 import {
@@ -6,7 +7,6 @@ import {
   Col,
   Badge,
   Card,
-  Spinner,
   Modal,
   Table,
   Button,
@@ -95,11 +95,7 @@ const TaxonomyDetailPage = () => {
   }, [id, currentRank]);
 
   if (loading)
-    return (
-      <div className="text-center py-5 mt-5">
-        <Spinner animation="border" variant="success" />
-      </div>
-    );
+    return <PublicLoading label="Đang tải chi tiết…" className="public-loading-page" data-guest-route-loading />;
   if (!detailData || !detailData.entity)
     return (
       <div className="text-center py-5">

@@ -1,3 +1,4 @@
+import PublicLoading from "../../components/common/PublicLoading";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Container,
@@ -207,11 +208,7 @@ const TaxonomyExplorerPage = () => {
     !filters.species_option;
 
   if (initialLoading)
-    return (
-      <div className="d-flex justify-content-center align-items-center min-vh-100 bg-light">
-        <Spinner animation="border" variant="success" />
-      </div>
-    );
+    return <PublicLoading label="Đang tải sơ đồ…" className="public-loading-page" data-guest-route-loading />;
 
   return (
     <div className="bg-light min-vh-100 py-4 font-sans">

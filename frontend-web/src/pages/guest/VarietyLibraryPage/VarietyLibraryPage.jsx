@@ -7,7 +7,6 @@ import {
   Button,
   Pagination,
   Form,
-  Spinner,
 } from "react-bootstrap";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { FaExchangeAlt, FaSortAmountDown } from "react-icons/fa";
@@ -16,6 +15,7 @@ import Swal from "sweetalert2";
 import publicService from "../../../services/publicService";
 import "./VarietyLibraryPage.css";
 
+import PublicLoading from "../../../components/common/PublicLoading";
 import LibraryResults from "../../../components/common/LibraryResults";
 import useLibraryPage from "../../../hooks/useLibraryPage";
 import LibraryFilterPanel from "../../../components/common/LibraryFilterPanel";
@@ -266,15 +266,7 @@ const VarietyLibraryPage = () => {
             <LibraryFilterPanel>
               {(close) => (
                 isFetchFilterOptions ? (
-                  <div
-                    className="bg-white rounded-4 shadow-sm d-flex justify-content-center align-items-center py-4"
-                    role="status"
-                  >
-                    <div className="text-center">
-                      <Spinner animation="border" variant="success" />
-                      <div className="mt-3 text-muted">Đang tải bộ lọc...</div>
-                    </div>
-                  </div>
+                  <PublicLoading label="Đang tải bộ lọc…" className="public-loading-filter bg-white rounded-4" />
                 ) : (
                   <LibraryFilterSidebar
                     filters={filters}
@@ -304,7 +296,7 @@ const VarietyLibraryPage = () => {
             {/* THANH ĐIỀU KHIỂN SẮP XẾP */}
             <div className="public-library-toolbar d-flex justify-content-between align-items-center gap-2 bg-white p-3 rounded-4 shadow-sm mb-4">
               <span className="text-muted fw-medium">
-                {loading ? "Đang tải kết quả…" : error ? "" : (
+                {!loading && !error && (
                   <>Tìm thấy <strong className="text-success">{pagination.total || data.length}</strong> kết quả phù hợp</>
                 )}
               </span>

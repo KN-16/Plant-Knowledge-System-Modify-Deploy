@@ -1,4 +1,5 @@
 import { Button, Row, Col } from "react-bootstrap";
+import PublicLoading from "./PublicLoading";
 
 function getLibraryGridColumns(expanded) {
   return expanded
@@ -11,7 +12,6 @@ export default function LibraryResults({ loading, error, retry, expanded, childr
     <section data-library-results aria-label="Kết quả tra cứu" aria-busy={loading}>
       {loading ? (
         <>
-          <p className="visually-hidden" role="status">Đang tải kết quả</p>
           <Row className={`g-3 g-md-4 ${getLibraryGridColumns(expanded)}`} aria-hidden="true">
             {Array.from({ length: 8 }, (_, index) => (
               <Col key={index}>
@@ -22,6 +22,7 @@ export default function LibraryResults({ loading, error, retry, expanded, childr
               </Col>
             ))}
           </Row>
+          <PublicLoading label="Đang tải kết quả…" className="public-loading-results" />
         </>
       ) : error ? (
         <div className="p-4 text-center bg-white rounded-4" role="alert">

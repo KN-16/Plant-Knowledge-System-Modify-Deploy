@@ -7,7 +7,6 @@ import {
   Button,
   Pagination,
   Form,
-  Spinner,
   Card,
   InputGroup,
   Modal,
@@ -27,6 +26,7 @@ import { Helmet } from "react-helmet-async";
 import publicService from "../../../services/publicService";
 import "./TaxonomyLibraryPage.css";
 
+import PublicLoading from "../../../components/common/PublicLoading";
 import LibraryResults from "../../../components/common/LibraryResults";
 import useLibraryPage from "../../../hooks/useLibraryPage";
 import LibraryFilterPanel from "../../../components/common/LibraryFilterPanel";
@@ -34,12 +34,7 @@ import TaxonomyGrid from "../../../components/common/TaxonomyLibraryPage/Taxonom
 import TaxonomyCompareModal from "../../../components/modal/ModalForm/TaxonomyCompareModal";
 
 const LibraryFilterSidebar = lazy(() => import("../../../components/common/TaxonomyLibraryPage/LibraryFilterSidebar"));
-const loadingFilters = (
-  <div className="bg-white rounded-4 shadow-sm text-center py-4" role="status">
-    <Spinner animation="border" variant="success" />
-    <div className="mt-3 text-muted">Đang tải bộ lọc...</div>
-  </div>
-);
+const loadingFilters = <PublicLoading label="Đang tải bộ lọc…" className="public-loading-filter bg-white rounded-4" />;
 
 const TaxonomyLibraryPage = () => {
   const navigate = useNavigate();
@@ -723,7 +718,7 @@ const TaxonomyLibraryPage = () => {
 
             <div className="public-library-toolbar d-flex justify-content-between align-items-center gap-2 bg-white p-3 rounded-4 shadow-sm mb-4">
               <span className="text-muted fw-medium">
-                {loading ? "Đang tải kết quả…" : error ? "" : (
+                {!loading && !error && (
                   <>Tìm thấy <strong className="text-success">{pagination.total || data.length}</strong> kết quả phù hợp</>
                 )}
               </span>

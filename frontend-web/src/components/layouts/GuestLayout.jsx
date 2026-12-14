@@ -11,20 +11,8 @@ import {
   FaMapMarkerAlt,
 } from "react-icons/fa";
 import GuestNavbar from "./GuestNavbar";
+import PublicLoading from "../common/PublicLoading";
 import "../../assets/css/guest-mobile.css";
-
-function GuestRouteLoading() {
-  return (
-    <div
-      className="guest-route-loading d-flex justify-content-center align-items-start pt-5"
-      data-guest-route-loading
-      role="status"
-    >
-      <span className="spinner-border text-success" aria-hidden="true" />
-      <span className="visually-hidden">Đang tải trang</span>
-    </div>
-  );
-}
 
 const GuestLayout = () => {
   const { pathname } = useLocation();
@@ -35,7 +23,10 @@ const GuestLayout = () => {
 
       {/* 2. NỘI DUNG CHÍNH (Thay đổi theo Route) */}
       <main className="flex-grow-1">
-        <Suspense key={pathname} fallback={<GuestRouteLoading />}>
+        <Suspense
+          key={pathname}
+          fallback={<PublicLoading label="Đang tải trang…" className="public-loading-page" data-guest-route-loading />}
+        >
           <Outlet />
         </Suspense>
       </main>

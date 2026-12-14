@@ -11,8 +11,52 @@ html:has([data-library-results][aria-busy="true"]) {
   min-width: 0;
 }
 
-.guest-route-loading {
-  min-height: 60vh;
+.public-loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 14rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.public-loading-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  padding: .7rem 1rem;
+  border: 1px solid #dce7df;
+  border-radius: 2rem;
+  background: #fff;
+  color: #345341;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.public-loading-page {
+  min-height: max(16rem, calc(100svh - 5rem));
+}
+
+.public-loading-filter {
+  flex: 1;
+}
+
+[data-library-results][aria-busy="true"] {
+  position: relative;
+}
+
+.public-loading-results {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: 0;
+  height: clamp(10rem, 48svh, 20rem);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.public-loading-carousel {
+  min-height: 18rem;
 }
 
 .public-card-skeleton {
@@ -21,8 +65,6 @@ html:has([data-library-results][aria-busy="true"]) {
 }
 
 .public-card-skeleton-image {
-  position: relative;
-  overflow: hidden;
   height: 240px;
   background: #e9efeb;
 }
@@ -35,19 +77,10 @@ html:has([data-library-results][aria-busy="true"]) {
   background-repeat: no-repeat;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .public-card-skeleton-image::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 25%, #fff6 50%, transparent 75%);
-    transform: translateX(-100%);
-    animation: library-skeleton-sweep 1.4s 180ms ease-in-out 2;
+@media (prefers-reduced-motion: reduce) {
+  .public-loading .spinner-border {
+    animation: none;
   }
-}
-
-@keyframes library-skeleton-sweep {
-  to { transform: translateX(100%); }
 }
 
 .guest-layout #gioi-thieu,
@@ -109,6 +142,10 @@ html:has([data-library-results][aria-busy="true"]) {
 
   .public-filter-panel .offcanvas-body {
     padding: 0;
+  }
+
+  .public-filter-panel .offcanvas-body:has(.public-loading-filter) {
+    display: flex;
   }
 
   .public-filter-panel .public-filter-card {
