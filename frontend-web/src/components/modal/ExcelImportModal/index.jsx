@@ -30,7 +30,7 @@ const ExcelImportModal = ({ show, onHide, onSuccess, type }) => {
       });
       if (result.isDenied && downloadPath) window.location.assign(downloadPath);
       onSuccess();
-    } catch (error) {
+    } catch {
       Swal.fire("Lỗi", "Import thất bại", "error");
     } finally {
       setLoading(false);
