@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button, Container, Form } from "react-bootstrap";
-import { FaArrowLeft, FaChevronRight, FaExternalLinkAlt, FaProjectDiagram, FaSearch } from "react-icons/fa";
+import { FaArrowLeft, FaChevronRight, FaExternalLinkAlt, FaProjectDiagram, FaSearch, FaSearchPlus } from "react-icons/fa";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "react-router-dom";
 import PublicLoading from "../../components/common/PublicLoading";
+import PublicImage from "../../components/common/PublicImage";
+import ImageLightbox from "../../components/common/ImageLightbox";
+import { getLightboxImage, PLACEHOLDER, resolvePublicImage } from "../../components/common/imagePreview";
 import TaxonomyRankSelect from "../../components/common/TaxonomyRankSelect";
 import { taxonomyRanks } from "../../components/common/taxonomyRanks";
 import { useLocale } from "../../i18n/useLocale";
@@ -58,6 +61,24 @@ function TaxonLabel({ node }) {
   );
 }
 
+function TaxonPhoto({ node, onOpen, showPlaceholder }) {
+  const { t } = useLocale();
+  const src = resolvePublicImage(node.thumbnail, import.meta.env.VITE_BACKEND_URL);
+  if (src === PLACEHOLDER) {
+    const { Icon } = taxonomyRanks[node.rank];
+    return showPlaceholder ? <span className="taxonomy-node-photo taxonomy-node-placeholder" aria-hidden="true"><Icon /></span> : null;
+  }
+
+  const label = t("Phóng to ảnh {0}", [node.scientific_name]);
+  return (
+    <button type="button" className="taxonomy-node-photo" aria-label={label} title={label}
+      onClick={(event) => onOpen(getLightboxImage(src, event.currentTarget.querySelector("img"), node.scientific_name))}>
+      <PublicImage src={src} preview="icon" className="taxonomy-node-preview" alt="" />
+      <span className="taxonomy-node-zoom" aria-hidden="true"><FaSearchPlus /></span>
+    </button>
+  );
+}
+
 function DetailLink({ node }) {
   const { t } = useLocale();
   return (
@@ -73,7 +94,7 @@ function BackToRoot() {
   return <Link className="taxonomy-root-link" to="?"><FaArrowLeft aria-hidden="true" /> {t("Gốc sơ đồ")}</Link>;
 }
 
-function TaxonomyTrail({ trail, hasChildren }) {
+function TaxonomyTrail({ trail, hasChildren, onOpen }) {
   const { t } = useLocale();
   const disconnected = trail[0]?.missingParent;
   const path = disconnected ? trail : [null, ...trail];
@@ -90,6 +111,7 @@ function TaxonomyTrail({ trail, hasChildren }) {
             <li key={node?.rank ?? "root"} className="taxonomy-path-step">
               <span className="taxonomy-path-icon"><Icon aria-hidden="true" /></span>
               <div className="taxonomy-path-card">
+                {node && <TaxonPhoto node={node} onOpen={onOpen} />}
                 {active ? <h2 className="taxonomy-path-current" aria-current="page">{label}</h2> : (
                   <Link className="taxonomy-path-target" to={node ? branchLocation(node) : "?"}>{label}</Link>
                 )}
@@ -105,11 +127,12 @@ function TaxonomyTrail({ trail, hasChildren }) {
 
 function TaxonomyBranch({ result, atRoot, page, pageLocation }) {
   const { t, number } = useLocale();
+  const [image, setImage] = useState(null);
   const isBranch = atRoot || result.trail.length > 0;
 
   return (
     <>
-      {isBranch ? <TaxonomyTrail trail={result.trail} hasChildren={result.nodes.length > 0} /> : (
+      {isBranch ? <TaxonomyTrail trail={result.trail} hasChildren={result.nodes.length > 0} onOpen={setImage} /> : (
         <div className="taxonomy-search-heading">
           <h2>{t("Kết quả tìm kiếm")}</h2>
           <BackToRoot />
@@ -118,13 +141,12 @@ function TaxonomyBranch({ result, atRoot, page, pageLocation }) {
       {result.nodes.length > 0 ? (
         <ul className={isBranch ? "taxonomy-branch-rows taxonomy-branch-connected" : "taxonomy-branch-rows"}>
           {result.nodes.map((node) => {
-            const { Icon } = taxonomyRanks[node.rank];
             const isLeaf = node.rank === "variety";
             return (
               <li key={node.id} className="taxonomy-branch-row">
                 <div className="taxonomy-child-card">
+                  <TaxonPhoto node={node} onOpen={setImage} showPlaceholder />
                   <Link className="taxonomy-branch-link" to={isLeaf ? detailLocation(node) : branchLocation(node)}>
-                    <Icon className="taxonomy-branch-icon" aria-hidden="true" />
                     <TaxonLabel node={node} />
                     {!isLeaf && <FaChevronRight className="taxonomy-branch-chevron" aria-hidden="true" />}
                   </Link>
@@ -142,6 +164,7 @@ function TaxonomyBranch({ result, atRoot, page, pageLocation }) {
           {result.hasMore && <Button as={Link} to={pageLocation(page + 1)} variant="outline-success" size="sm">{t("Trang sau")}</Button>}
         </nav>
       )}
+      <ImageLightbox image={image} onHide={() => setImage(null)} />
     </>
   );
 }

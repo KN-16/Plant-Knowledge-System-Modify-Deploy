@@ -1,5 +1,6 @@
 import { loadCommonNames } from "./commonNames.js";
-import { Op, literal } from "sequelize";
+import { Op, QueryTypes, literal } from "sequelize";
+import sequelize from "../../config/database.js";
 import {
   Phylum,
   Class,
@@ -202,6 +203,34 @@ async function loadTrail(index, id) {
   return trail;
 }
 
+async function attachThumbnails(nodes) {
+  if (!nodes.length) return;
+
+  const images = await sequelize.query(`
+    SELECT target.rank, target.id, coalesce(taxon.url, plant.url) AS thumbnail
+    FROM unnest($ranks::text[], $ids::integer[]) AS target(rank, id)
+    LEFT JOIN LATERAL (
+      SELECT image.url
+      FROM taxonomy_images AS image
+      WHERE image.id_entity = target.id AND image.rank::text = target.rank AND image.url <> ''
+      ORDER BY image.is_background DESC NULLS LAST, image."createdAt" DESC, image.id DESC
+      LIMIT 1
+    ) AS taxon ON true
+    LEFT JOIN LATERAL (
+      SELECT image.url
+      FROM plant_images AS image
+      WHERE target.rank = 'variety' AND taxon.url IS NULL AND image.variety_id = target.id AND image.url <> ''
+      ORDER BY image.is_background DESC NULLS LAST, image."createdAt" DESC, image.plant_image_id DESC
+      LIMIT 1
+    ) AS plant ON true`, {
+    bind: { ranks: nodes.map(({ rank }) => rank), ids: nodes.map(({ id }) => id) },
+    type: QueryTypes.SELECT,
+  });
+
+  const thumbnailByTaxon = new Map(images.map(({ rank, id, thumbnail }) => [`${rank}:${id}`, thumbnail]));
+  for (const node of nodes) node.thumbnail = thumbnailByTaxon.get(`${node.rank}:${node.id}`) ?? null;
+}
+
 export async function getTaxonomyTree(req, res, next) {
   const { rank, parent_id: parentId, page = 1, search = "" } = req.query;
   if (parentId && !rank) {
@@ -219,7 +248,10 @@ export async function getTaxonomyTree(req, res, next) {
     }
 
     const result = { trail, nodes: [], rank: hierarchy[index]?.rank ?? null, hasMore: false };
-    if (!result.rank) return res.json(result);
+    if (!result.rank) {
+      await attachThumbnails(trail);
+      return res.json(result);
+    }
 
     const { model, rank: resultRank } = hierarchy[index];
     const idField = resultRank + "_id";
@@ -250,7 +282,10 @@ export async function getTaxonomyTree(req, res, next) {
 
     const rows = await model.findAll(options);
     const nodes = rows.slice(0, pageSize).map((row) => summarizeTaxon(row, index));
-    const name = await loadCommonNames({ [resultRank]: new Set(nodes.map(({ id }) => id)) });
+    const [name] = await Promise.all([
+      loadCommonNames({ [resultRank]: new Set(nodes.map(({ id }) => id)) }),
+      attachThumbnails([...trail, ...nodes]),
+    ]);
     result.nodes = nodes.map((node) => ({
       ...node,
       common_name: name(resultRank, node.id),
