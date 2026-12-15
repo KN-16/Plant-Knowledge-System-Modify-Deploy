@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import useNearViewport from "../../hooks/useNearViewport";
-import { getBackendImagePreview, getImagePreview, PLACEHOLDER } from "./imagePreview";
+import { getBackendImagePreview, getImagePreview, isRemoteImage, PLACEHOLDER } from "./imagePreview";
 import "./PublicImage.css";
 
 const smallScreen = typeof window === "undefined" ? null : window.matchMedia("(max-width: 575px)");
@@ -26,14 +26,6 @@ function subscribeToPreviewPreference(callback) {
 export default function PublicImage({ src = PLACEHOLDER, ...props }) {
   const original = src || PLACEHOLDER;
   return <ImageWithFallback key={original} original={original} {...props} />;
-}
-
-function isRemoteImage(src) {
-  if (!/^https?:\/\//i.test(src) || !URL.canParse(src)) return false;
-  const currentOrigin = window.location.origin;
-  const backendOrigin = new URL(import.meta.env.VITE_BACKEND_URL || currentOrigin, currentOrigin).origin;
-  const url = new URL(src);
-  return url.origin !== currentOrigin && url.origin !== backendOrigin;
 }
 
 function ImageWithFallback({
