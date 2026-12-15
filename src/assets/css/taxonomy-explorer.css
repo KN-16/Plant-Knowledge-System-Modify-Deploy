@@ -191,20 +191,55 @@
   background: #edf7ef;
 }
 
-.taxonomy-branch-panel :is(.taxonomy-path-target, .taxonomy-branch-link, .taxonomy-branch-detail):focus-visible {
+.taxonomy-branch-panel :is(.taxonomy-path-target, .taxonomy-branch-link, .taxonomy-branch-detail, .taxonomy-node-photo):focus-visible {
   outline: 2px solid #17683f;
   outline-offset: -2px;
 }
 
-.taxonomy-branch-icon {
+.taxonomy-node-photo {
+  position: relative;
   flex: none;
-  box-sizing: content-box;
-  width: .9rem;
-  height: .9rem;
-  padding: .55rem;
+  display: grid;
+  place-items: center;
+  width: clamp(2.75rem, 6vw, 3.5rem);
+  aspect-ratio: 1;
+  margin: .3rem 0 .3rem .45rem;
+  padding: 0;
+  border: 1px solid #d2e6d8;
   border-radius: .55rem;
+  overflow: hidden;
   background: #e8f4eb;
   color: #218153;
+}
+
+button.taxonomy-node-photo {
+  cursor: zoom-in;
+}
+
+.taxonomy-node-photo .taxonomy-node-preview {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.taxonomy-node-zoom {
+  position: absolute;
+  inset-block-end: .12rem;
+  inset-inline-end: .12rem;
+  display: grid;
+  place-items: center;
+  width: 1.12rem;
+  height: 1.12rem;
+  border-radius: .3rem;
+  background: rgb(15 37 24 / 83%);
+  color: #fff;
+  font-size: .65rem;
+  pointer-events: none;
+}
+
+.taxonomy-node-photo:hover .taxonomy-node-zoom {
+  background: #17683f;
 }
 
 .taxonomy-branch-name {
