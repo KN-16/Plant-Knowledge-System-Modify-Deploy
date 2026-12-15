@@ -1,0 +1,70 @@
+.image-lightbox.modal-content {
+  color: #f1f5f3;
+  background: #202825;
+}
+
+.image-lightbox .image-lightbox-header {
+  gap: 1rem;
+  padding: .5rem .75rem;
+  border-bottom: 1px solid #47524d;
+}
+
+.image-lightbox-title {
+  font-size: .95rem;
+  font-weight: 600;
+}
+
+.image-lightbox-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-start: auto;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  color: #17221c;
+  background: #fff;
+  font-size: 1.15rem;
+}
+
+.image-lightbox-close:hover {
+  background: #d9eee1;
+}
+
+.image-lightbox-close:focus-visible {
+  outline: 2px solid #a6e6b8;
+  outline-offset: 3px;
+}
+
+.image-lightbox .image-lightbox-body {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .35rem;
+  min-height: 12rem;
+  padding: .4rem;
+}
+
+.image-lightbox-image {
+  max-width: 100%;
+  max-height: calc(100vh - 7rem);
+  max-height: calc(100dvh - 7rem);
+  object-fit: contain;
+}
+
+.image-lightbox-image[hidden] {
+  display: none;
+}
+
+.image-lightbox-status,
+.image-lightbox-caption {
+  margin: 0;
+  padding: .35rem .6rem;
+  text-align: center;
+}
+
+.image-lightbox-caption {
+  color: #d5e2da;
+  font-size: .8rem;
+}

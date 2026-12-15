@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Badge, Modal } from "react-bootstrap";
+import ImageLightbox from "../common/ImageLightbox";
+import { getLightboxImage, resolvePublicImage } from "../common/imagePreview";
 import {
   FaChevronRight,
   FaChevronDown,
@@ -38,8 +40,7 @@ const TaxonomyTreeModal = ({
   });
 
   // State quản lý việc phóng to ảnh (Nested Modal)
-  const [showImageModal, setShowImageModal] = useState(false);
-  const [enlargedImageUrl, setEnlargedImageUrl] = useState("");
+  const [enlargedImage, setEnlargedImage] = useState(null);
 
   const toggleNode = (nodeId) => {
     setExpandedNodes((prev) => ({ ...prev, [nodeId]: !prev[nodeId] }));
@@ -52,8 +53,7 @@ const TaxonomyTreeModal = ({
 
   const handleImageClick = (e, url) => {
     e.stopPropagation();
-    setEnlargedImageUrl(url);
-    setShowImageModal(true);
+    setEnlargedImage(getLightboxImage(url, e.currentTarget));
   };
 
   return (
@@ -178,11 +178,7 @@ const TaxonomyTreeModal = ({
                                     ] && (
                                       <ul className="list-unstyled ms-4 ps-3 mt-1 border-start border-light">
                                         {species.Varieties?.map((variety) => {
-                                          const imgUrl =
-                                            variety.PlantImages &&
-                                            variety.PlantImages.length > 0
-                                              ? `${backendUrl}${variety.PlantImages[0].url}`
-                                              : "/default-plant.png";
+                                          const imgUrl = resolvePublicImage(variety.PlantImages?.[0]?.url, backendUrl);
 
                                           // Kiểm tra xem variety này có phải là đối tượng đang được click không
                                           const isHighlighted = isFocused(
@@ -301,28 +297,7 @@ const TaxonomyTreeModal = ({
         </Modal.Body>
       </Modal>
 
-      {/* MODAL HIỂN THỊ ẢNH PHÓNG TO (Nested Modal) */}
-      <Modal
-        show={showImageModal}
-        onHide={() => setShowImageModal(false)}
-        centered
-        size="lg"
-        style={{ zIndex: 1060 }}
-      >
-        <Modal.Header
-          closeButton
-          className="border-0 pb-0 bg-dark"
-          variant="dark"
-        ></Modal.Header>
-        <Modal.Body className="text-center p-0 bg-dark rounded-bottom">
-          <img
-            src={enlargedImageUrl}
-            alt="Enlarged"
-            className="img-fluid rounded-bottom"
-            style={{ maxHeight: "85vh", objectFit: "contain", width: "100%" }}
-          />
-        </Modal.Body>
-      </Modal>
+      <ImageLightbox image={enlargedImage} onHide={() => setEnlargedImage(null)} size="lg" style={{ zIndex: 1060 }} />
 
       <style>{`
                 .hover-bg-light:hover { background-color: #f1f8f4; }

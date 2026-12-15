@@ -3,6 +3,8 @@ import usePublicDetail from "../../hooks/usePublicDetail";
 import useBotanicalTerms from "../../i18n/useBotanicalTerms";
 import PublicLoading from "../../components/common/PublicLoading";
 import PublicImage from "../../components/common/PublicImage";
+import ImageLightbox from "../../components/common/ImageLightbox";
+import { getLightboxImage, resolvePublicImage } from "../../components/common/imagePreview";
 import React, { useState, useCallback } from "react";
 import {
   Container,
@@ -102,11 +104,7 @@ const TaxonomyDetailPage = () => {
 
   const coverRecord =
     taxonomyImages.find((img) => img.is_background) || taxonomyImages[0];
-  const coverUrl = coverRecord
-    ? coverRecord.is_external
-      ? coverRecord.url
-      : `${backendUrl}${coverRecord.url}`
-    : "/default-plant.png";
+  const coverUrl = resolvePublicImage(coverRecord?.url, backendUrl);
 
   // Khai phá cây phả hệ lồng nhau ngược tuyến tính
   const getTaxonomyChain = () => {
@@ -271,8 +269,8 @@ const TaxonomyDetailPage = () => {
                   src={coverUrl}
                   className="w-100 h-100 cursor-zoom-in transition-transform hover-zoom"
                   style={{ objectFit: "cover" }}
-                  alt="Cover"
-                  onClick={() => setEnlargedImage(coverUrl)}
+                  alt={entity.scientific_name}
+                  onClick={(event) => setEnlargedImage(getLightboxImage(coverUrl, event.currentTarget, entity.scientific_name))}
                 />
                 <Badge
                   bg="dark"
@@ -1152,27 +1150,7 @@ const TaxonomyDetailPage = () => {
         </Modal.Body>
       </Modal>
 
-      {/* LIGHTBOX HỖ TRỢ PHÓNG TO ẢNH CHỦ VÀ BẢN SCAN TRANG SÁCH */}
-      <Modal
-        show={!!enlargedImg}
-        onHide={() => setEnlargedImage(null)}
-        centered
-        size="xl"
-      >
-        <Modal.Header
-          closeButton
-          className="border-0 pb-0 bg-dark"
-          variant="dark"
-        ></Modal.Header>
-        <Modal.Body className="text-center p-0 bg-dark rounded-bottom">
-          <img
-            src={enlargedImg}
-            alt="Enlarged"
-            className="img-fluid rounded-bottom"
-            style={{ maxHeight: "85vh", objectFit: "contain", width: "100%" }}
-          />
-        </Modal.Body>
-      </Modal>
+      <ImageLightbox image={enlargedImg} onHide={() => setEnlargedImage(null)} />
 
       <style>{`
                 .text-justify { text-align: justify; }

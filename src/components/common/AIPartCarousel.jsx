@@ -1,4 +1,4 @@
-import { resolvePublicImage } from "./imagePreview";
+import { getLightboxImage, resolvePublicImage } from "./imagePreview";
 import { useLocale } from "../../i18n/useLocale";
 import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
@@ -52,7 +52,9 @@ const AIPartCarousel = ({ images, backendUrl, onImageClick, isModalOpen }) => {
           <div
             className={`position-relative rounded-3 overflow-hidden shadow-sm border cursor-zoom-in group-hover ${index === 0 ? "border-warning border-2 shadow" : ""}`}
             style={{ height: "140px" }}
-            onClick={() => onImageClick(resolvePublicImage(item.thumbnail, backendUrl))}
+            onClick={(event) => onImageClick(getLightboxImage(
+              resolvePublicImage(item.thumbnail, backendUrl), event.currentTarget.querySelector("img"), item.scientific_name,
+            ))}
           >
             {index === 0 && (
               <Badge

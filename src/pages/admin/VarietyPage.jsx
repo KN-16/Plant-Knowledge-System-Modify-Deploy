@@ -7,12 +7,13 @@ import {
   Badge,
   OverlayTrigger,
   Tooltip,
-  Modal,
   Spinner,
 } from "react-bootstrap";
 import { FaEdit, FaTrash, FaEye, FaProjectDiagram } from "react-icons/fa";
 import adminService from "../../services/adminService";
 import TaxonomyTreeModal from "../../components/modal/TaxonomyTreeModal";
+import ImageLightbox from "../../components/common/ImageLightbox";
+import { getLightboxImage } from "../../components/common/imagePreview";
 import Swal from "sweetalert2";
 import { Helmet } from "react-helmet-async";
 
@@ -74,7 +75,9 @@ const VarietyPage = () => {
           <img
             src={getImageUrl(row.thumbnail)}
             alt="thumbnail"
-            onClick={() => setEnlargedImage(getImageUrl(row.thumbnail))}
+            onClick={(event) => setEnlargedImage(getLightboxImage(
+              getImageUrl(row.thumbnail), event.currentTarget, row.scientific_name,
+            ))}
             onError={(e) => {
               console.warn(`Failed to load image at ${e.target.src}`);
               e.target.src = defaultThumbnail;
@@ -321,27 +324,7 @@ const VarietyPage = () => {
         />
       )}
 
-      {/* Modal Phóng to ảnh Avatar */}
-      <Modal
-        show={!!enlargedImg}
-        onHide={() => setEnlargedImage(null)}
-        centered
-        size="md"
-      >
-        <Modal.Header
-          closeButton
-          className="border-0 pb-0 bg-dark"
-          variant="dark"
-        ></Modal.Header>
-        <Modal.Body className="text-center p-0 bg-dark rounded-bottom">
-          <img
-            src={enlargedImg}
-            alt="Enlarged"
-            className="img-fluid rounded-bottom"
-            style={{ maxHeight: "80vh", objectFit: "contain", width: "100%" }}
-          />
-        </Modal.Body>
-      </Modal>
+      <ImageLightbox image={enlargedImg} onHide={() => setEnlargedImage(null)} size="md" />
 
       {/* CSS Tối ưu hiệu ứng hover ảnh */}
       <style>{`

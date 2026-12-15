@@ -10,6 +10,25 @@ export function resolvePublicImage(source, backendOrigin) {
   return PLACEHOLDER;
 }
 
+export function isRemoteImage(src) {
+  if (!/^https?:\/\//i.test(src) || !URL.canParse(src)) return false;
+  const currentOrigin = window.location.origin;
+  const backendOrigin = new URL(import.meta.env.VITE_BACKEND_URL || currentOrigin, currentOrigin).origin;
+  const url = new URL(src);
+  return url.origin !== currentOrigin && url.origin !== backendOrigin;
+}
+
+export function getLightboxImage(src, image, alt) {
+  const visibleSource = image?.complete && image.naturalWidth > 0 ? image.currentSrc : undefined;
+  const placeholder = new URL(PLACEHOLDER, window.location.origin).href;
+  return { src, alt, previewSrc: visibleSource === placeholder ? undefined : visibleSource };
+}
+
+export function getBackendImageSource(source, width) {
+  const apiUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+  return `${apiUrl}/public/image-preview?${new URLSearchParams({ src: source, width })}`;
+}
+
 const imageSizes = {
   icon: { widths: [60, 120], sizes: "48px" },
   card: { widths: [250, 330, 500, 960], sizes: "(max-width: 575px) 94vw, (max-width: 991px) 45vw, 320px" },
@@ -45,12 +64,8 @@ export function getBackendImagePreview(source, preview, loading, compact) {
   const settings = imageSizes[preview];
   if (!settings || !/^https?:\/\//i.test(source)) return null;
 
-  const apiUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
   const widths = optimizedWidths[preview][compact ? "compact" : "normal"];
-  const variants = widths.map((width) => [
-    `${apiUrl}/public/image-preview?${new URLSearchParams({ src: source, width })}`,
-    width,
-  ]);
+  const variants = widths.map((width) => [getBackendImageSource(source, width), width]);
   return responsivePreview(variants, settings.sizes, loading);
 }
 

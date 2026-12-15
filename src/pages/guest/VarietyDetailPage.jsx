@@ -1,9 +1,10 @@
-import { resolvePublicImage } from "../../components/common/imagePreview";
+import { getLightboxImage, resolvePublicImage } from "../../components/common/imagePreview";
 import { useLocale } from "../../i18n/useLocale";
 import usePublicDetail from "../../hooks/usePublicDetail";
 import useBotanicalTerms from "../../i18n/useBotanicalTerms";
 import PublicLoading from "../../components/common/PublicLoading";
 import PublicImage from "../../components/common/PublicImage";
+import ImageLightbox from "../../components/common/ImageLightbox";
 import React, { useState, useCallback } from "react";
 import {
   Container,
@@ -154,8 +155,8 @@ const VarietyDetailPage = () => {
                   fetchPriority="high"
                   src={coverUrl}
                   className="w-100 h-100 object-fit-cover cursor-zoom-in"
-                  alt="Cover"
-                  onClick={() => setEnlargedImage(coverUrl)}
+                  alt={variety.scientific_name}
+                  onClick={(event) => setEnlargedImage(getLightboxImage(coverUrl, event.currentTarget, variety.scientific_name))}
                 />
                 <Badge
                   bg="dark"
@@ -845,27 +846,7 @@ const VarietyDetailPage = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL PHÓNG TO ẢNH (LIGHTBOX) */}
-      <Modal
-        show={!!enlargedImg}
-        onHide={() => setEnlargedImage(null)}
-        centered
-        size="xl"
-      >
-        <Modal.Header
-          closeButton
-          className="border-0 pb-0 bg-dark"
-          variant="dark"
-        ></Modal.Header>
-        <Modal.Body className="text-center p-0 bg-dark rounded-bottom">
-          <img
-            src={enlargedImg}
-            alt="Enlarged"
-            className="img-fluid rounded-bottom"
-            style={{ maxHeight: "85vh", objectFit: "contain", width: "100%" }}
-          />
-        </Modal.Body>
-      </Modal>
+      <ImageLightbox image={enlargedImg} onHide={() => setEnlargedImage(null)} />
 
       <style>{`
                 .text-justify { text-align: justify; }

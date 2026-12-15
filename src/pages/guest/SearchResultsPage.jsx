@@ -1,10 +1,11 @@
 import { useLocale } from "../../i18n/useLocale";
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Container, Row, Col, Card, Spinner, Modal } from "react-bootstrap";
+import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
 import { FaSearchPlus } from "react-icons/fa";
 import { Helmet } from "react-helmet-async";
 import AIPartCarousel from "../../components/common/AIPartCarousel";
+import ImageLightbox from "../../components/common/ImageLightbox";
 import publicService from "../../services/publicService";
 
 const SearchResultsPage = () => {
@@ -65,7 +66,7 @@ const SearchResultsPage = () => {
             <div
               className="bg-light d-flex align-items-center justify-content-center p-3 position-relative image-zoom-container"
               style={{ height: "280px", cursor: "zoom-in" }}
-              onClick={() => setEnlargedImage(croppedBase64)}
+              onClick={() => setEnlargedImage({ src: croppedBase64, alt: t("Ảnh vùng chọn tìm kiếm") })}
             >
               <img
                 src={croppedBase64}
@@ -122,26 +123,7 @@ const SearchResultsPage = () => {
           </div>
         ))}
 
-      <Modal
-        show={!!enlargedImg}
-        onHide={() => setEnlargedImage(null)}
-        centered
-        size="xl"
-      >
-        <Modal.Header
-          closeButton
-          className="border-0 pb-0 bg-dark"
-          variant="dark"
-        ></Modal.Header>
-        <Modal.Body className="text-center p-0 bg-dark rounded-bottom">
-          <img
-            src={enlargedImg}
-            alt="Enlarged"
-            className="img-fluid rounded-bottom"
-            style={{ maxHeight: "85vh", objectFit: "contain", width: "100%" }}
-          />
-        </Modal.Body>
-      </Modal>
+      <ImageLightbox image={enlargedImg} onHide={() => setEnlargedImage(null)} />
       <style>{`
         .cursor-pointer { cursor: pointer; }
         .group-hover:hover { background-color: rgba(25, 135, 84, 0.15) !important; transition: all 0.2s ease-in-out; }

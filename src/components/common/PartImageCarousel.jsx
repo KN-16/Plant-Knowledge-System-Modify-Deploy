@@ -1,4 +1,4 @@
-import { resolvePublicImage } from "./imagePreview";
+import { getLightboxImage, resolvePublicImage } from "./imagePreview";
 import { useLocale } from "../../i18n/useLocale";
 import PublicImage from "./PublicImage";
 import React, { useState, useEffect } from "react";
@@ -58,9 +58,9 @@ const PartImageCarousel = ({
           <div
             className={`position-relative rounded-3 overflow-hidden shadow-sm border cursor-zoom-in group-hover ${img.is_background ? "border-warning border-2" : ""}`}
             style={{ height: "140px" }}
-            onClick={() =>
-              onImageClick(resolvePublicImage(img.url, backendUrl))
-            } // Gọi hàm từ component Cha
+            onClick={(event) => onImageClick(getLightboxImage(
+              resolvePublicImage(img.url, backendUrl), event.currentTarget.querySelector("img"),
+            ))}
           >
             {img.is_background && (
               <Badge
