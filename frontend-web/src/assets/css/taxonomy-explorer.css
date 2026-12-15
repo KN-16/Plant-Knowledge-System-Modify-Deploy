@@ -26,64 +26,150 @@
 }
 
 .taxonomy-branch-panel {
+  --tree-rail: 1.125rem;
+  --tree-line: #83af94;
+  --tree-elbow: calc(var(--tree-rail) + .6rem + clamp(0rem, 1vw, .4rem));
   padding: 1rem;
   border: 1px solid #dce7df;
   border-radius: 1rem;
   background: #fff;
 }
 
-.taxonomy-trail ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .25rem .5rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-  font-size: .85rem;
-}
-
-.taxonomy-trail li {
-  display: flex;
-  align-items: baseline;
-  gap: .45rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.taxonomy-trail svg {
-  flex: none;
-  color: #607b6a;
-  font-size: .65rem;
-}
-
-.taxonomy-branch-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .75rem;
-  margin-bottom: .65rem;
-  overflow-wrap: anywhere;
-}
-
-.taxonomy-branch-heading h2 {
-  margin: 0;
-  color: #173e2a;
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
+.taxonomy-path,
 .taxonomy-branch-rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.taxonomy-branch-row {
+.taxonomy-path-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(2 * var(--tree-rail)) minmax(0, 1fr);
+  align-items: center;
+  gap: .6rem;
+  padding-block: .25rem;
+}
+
+.taxonomy-path-step::before,
+.taxonomy-branch-connected > .taxonomy-branch-row::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--tree-rail) - 1px);
+  width: 2px;
+  background: var(--tree-line);
+  content: "";
+}
+
+.taxonomy-path-step:first-child::before {
+  inset-block-start: 50%;
+}
+
+.taxonomy-path:not(.taxonomy-path-continues) > .taxonomy-path-step:last-child::before {
+  inset-block-end: 50%;
+}
+
+.taxonomy-path-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: calc(2 * var(--tree-rail));
+  aspect-ratio: 1;
+  border: 1px solid #adccb7;
+  border-radius: 50%;
+  color: #247349;
+  background: #f1f8f3;
+  font-size: .9rem;
+}
+
+.taxonomy-path-step:last-child > .taxonomy-path-icon {
+  border-color: #176c44;
+  color: #fff;
+  background: #176c44;
+}
+
+.taxonomy-path-card,
+.taxonomy-child-card {
   display: flex;
   align-items: center;
+  min-width: 0;
+  border: 1px solid #dce9e0;
+  border-radius: .7rem;
+  background: #fff;
+}
+
+.taxonomy-path-step:last-child > .taxonomy-path-card {
+  border-color: #8cb89b;
+  background: #e9f5ed;
+}
+
+.taxonomy-path-target,
+.taxonomy-path-current {
+  flex: 1;
+  min-width: 0;
+  padding: .55rem .7rem;
+  border-radius: .65rem;
+  color: #173e2a;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.taxonomy-path-current {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.taxonomy-root-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-block: .2rem .45rem;
+  color: #236647;
+  font-size: .875rem;
+}
+
+.taxonomy-search-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin-bottom: .5rem;
+}
+
+.taxonomy-search-heading h2 {
+  margin: 0;
+  color: #173e2a;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.taxonomy-branch-row {
+  position: relative;
+  padding-block: .2rem;
+}
+
+.taxonomy-branch-connected > .taxonomy-branch-row {
+  padding-inline-start: calc(var(--tree-rail) + var(--tree-elbow));
+}
+
+.taxonomy-branch-connected > .taxonomy-branch-row:last-child::before {
+  inset-block-end: 50%;
+}
+
+.taxonomy-branch-connected > .taxonomy-branch-row::after {
+  position: absolute;
+  inset-block-start: calc(50% - 1px);
+  inset-inline-start: var(--tree-rail);
+  width: var(--tree-elbow);
+  height: 2px;
+  background: var(--tree-line);
+  content: "";
+}
+
+.taxonomy-child-card {
   gap: .25rem;
-  border-top: 1px solid #e8f0ea;
 }
 
 .taxonomy-branch-link {
@@ -98,10 +184,16 @@
   text-decoration: none;
 }
 
+.taxonomy-path-target:hover,
 .taxonomy-branch-link:hover,
 .taxonomy-branch-detail:hover {
   color: #125837;
   background: #edf7ef;
+}
+
+.taxonomy-branch-panel :is(.taxonomy-path-target, .taxonomy-branch-link, .taxonomy-branch-detail):focus-visible {
+  outline: 2px solid #17683f;
+  outline-offset: -2px;
 }
 
 .taxonomy-branch-icon {
