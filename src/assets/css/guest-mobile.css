@@ -452,7 +452,7 @@ html:has([data-library-results][aria-busy="true"]) {
   font-size: .6rem;
 }
 
-.taxonomy-rank-toggle::after {
+.taxonomy-rank-picker .taxonomy-rank-toggle::after {
   display: none;
 }
 

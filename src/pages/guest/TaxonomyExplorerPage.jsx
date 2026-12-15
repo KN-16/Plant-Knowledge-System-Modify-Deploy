@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Container, Form } from "react-bootstrap";
-import { FaChevronRight, FaExternalLinkAlt, FaProjectDiagram, FaSearch } from "react-icons/fa";
+import { FaArrowLeft, FaChevronRight, FaExternalLinkAlt, FaProjectDiagram, FaSearch } from "react-icons/fa";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "react-router-dom";
 import PublicLoading from "../../components/common/PublicLoading";
@@ -33,7 +33,7 @@ function BranchSearch({ rank, keyword, onSearch }) {
       }}>
       <TaxonomyRankSelect value={selectedRank} onChange={setSelectedRank} />
       <Form.Control type="search" maxLength={120} value={search}
-        aria-label={t("Tên cây, danh pháp hoặc mã")} placeholder={t("Tên cây, danh pháp hoặc mã")}
+        aria-label={t("Tên cây, danh pháp hoặc mã")} placeholder={t("Tên hoặc mã")}
         onChange={(event) => setSearch(event.target.value)} />
       <Button type="submit" variant="success" aria-label={t("Tìm trong sơ đồ")}>
         <FaSearch aria-hidden="true" />
@@ -42,66 +42,99 @@ function BranchSearch({ rank, keyword, onSearch }) {
   );
 }
 
+function TaxonLabel({ node }) {
+  const { t, commonName } = useLocale();
+  const familiarName = commonName(node);
+
+  return (
+    <span className="taxonomy-branch-name">
+      <span className="taxonomy-branch-rank">{t(taxonomyRanks[node.rank].label)}</span>
+      <strong className={["genus", "species", "variety"].includes(node.rank) ? "fst-italic" : undefined}>
+        {node.scientific_name}
+      </strong>
+      {familiarName && <span className="text-muted small">{familiarName}</span>}
+      {node.missingParent && <span className="text-muted small">{t("Khuyết liên kết cấp cha")}</span>}
+    </span>
+  );
+}
+
+function DetailLink({ node }) {
+  const { t } = useLocale();
+  return (
+    <Link className="taxonomy-branch-detail" to={detailLocation(node)}
+      aria-label={t("Xem chi tiết {0}", [node.scientific_name])} title={t("Xem chi tiết")}>
+      <FaExternalLinkAlt aria-hidden="true" />
+    </Link>
+  );
+}
+
+function BackToRoot() {
+  const { t } = useLocale();
+  return <Link className="taxonomy-root-link" to="?"><FaArrowLeft aria-hidden="true" /> {t("Gốc sơ đồ")}</Link>;
+}
+
+function TaxonomyTrail({ trail, hasChildren }) {
+  const { t } = useLocale();
+  const disconnected = trail[0]?.missingParent;
+  const path = disconnected ? trail : [null, ...trail];
+
+  return (
+    <nav aria-label={t("Đường dẫn phân loại")}>
+      {disconnected && <BackToRoot />}
+      <ol className={hasChildren ? "taxonomy-path taxonomy-path-continues" : "taxonomy-path"}>
+        {path.map((node, index) => {
+          const active = index === path.length - 1;
+          const Icon = node ? taxonomyRanks[node.rank].Icon : FaProjectDiagram;
+          const label = node ? <TaxonLabel node={node} /> : t("Gốc sơ đồ");
+          return (
+            <li key={node?.rank ?? "root"} className="taxonomy-path-step">
+              <span className="taxonomy-path-icon"><Icon aria-hidden="true" /></span>
+              <div className="taxonomy-path-card">
+                {active ? <h2 className="taxonomy-path-current" aria-current="page">{label}</h2> : (
+                  <Link className="taxonomy-path-target" to={node ? branchLocation(node) : "?"}>{label}</Link>
+                )}
+                {active && node && <DetailLink node={node} />}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 function TaxonomyBranch({ result, atRoot, page, pageLocation }) {
-  const { t, commonName, number } = useLocale();
-  const current = result.trail.at(-1);
+  const { t, number } = useLocale();
+  const isBranch = atRoot || result.trail.length > 0;
 
   return (
     <>
-      <nav className="taxonomy-trail" aria-label={t("Đường dẫn phân loại")}>
-        <ol>
-          <li>{!atRoot ? <Link to="?">{t("Gốc sơ đồ")}</Link> : (
-            <span aria-current="page">{t("Gốc sơ đồ")}</span>
-          )}</li>
-          {result.trail.map((node) => (
-            <li key={node.rank}>
-              <FaChevronRight aria-hidden="true" />
-              {node === current ? <span aria-current="page">{node.scientific_name}</span> : (
-                <Link to={branchLocation(node)}>{node.scientific_name}</Link>
-              )}
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <div className="taxonomy-branch-heading">
-        <div>
-          {current && <span className="taxonomy-branch-rank">{t(taxonomyRanks[current.rank].label)}</span>}
-          <h2>{current?.scientific_name || t("Các mục phân loại")}</h2>
-          {current?.missingParent && <span className="text-muted small">{t("Khuyết liên kết cấp cha")}</span>}
+      {isBranch ? <TaxonomyTrail trail={result.trail} hasChildren={result.nodes.length > 0} /> : (
+        <div className="taxonomy-search-heading">
+          <h2>{t("Kết quả tìm kiếm")}</h2>
+          <BackToRoot />
         </div>
-        {current && <Button as={Link} to={detailLocation(current)} variant="outline-success" size="sm">
-          {t("Xem chi tiết")}
-        </Button>}
-      </div>
+      )}
       {result.nodes.length > 0 ? (
-        <ul className="taxonomy-branch-rows">
+        <ul className={isBranch ? "taxonomy-branch-rows taxonomy-branch-connected" : "taxonomy-branch-rows"}>
           {result.nodes.map((node) => {
-            const { label, Icon } = taxonomyRanks[node.rank];
+            const { Icon } = taxonomyRanks[node.rank];
             const isLeaf = node.rank === "variety";
-            const familiarName = commonName(node);
             return (
               <li key={node.id} className="taxonomy-branch-row">
-                <Link className="taxonomy-branch-link" to={isLeaf ? detailLocation(node) : branchLocation(node)}>
-                  <Icon className="taxonomy-branch-icon" aria-hidden="true" />
-                  <span className="taxonomy-branch-name">
-                    <span className="taxonomy-branch-rank">{t(label)}</span>
-                    <strong className={["genus", "species", "variety"].includes(node.rank) ? "fst-italic" : undefined}>
-                      {node.scientific_name}
-                    </strong>
-                    {familiarName && <span className="text-muted small">{familiarName}</span>}
-                    {node.missingParent && <span className="text-muted small">{t("Khuyết liên kết cấp cha")}</span>}
-                  </span>
-                  {!isLeaf && <FaChevronRight className="taxonomy-branch-chevron" aria-hidden="true" />}
-                </Link>
-                {!isLeaf && <Link className="taxonomy-branch-detail" to={detailLocation(node)}
-                  aria-label={t("Xem chi tiết {0}", [node.scientific_name])} title={t("Xem chi tiết")}>
-                  <FaExternalLinkAlt aria-hidden="true" />
-                </Link>}
+                <div className="taxonomy-child-card">
+                  <Link className="taxonomy-branch-link" to={isLeaf ? detailLocation(node) : branchLocation(node)}>
+                    <Icon className="taxonomy-branch-icon" aria-hidden="true" />
+                    <TaxonLabel node={node} />
+                    {!isLeaf && <FaChevronRight className="taxonomy-branch-chevron" aria-hidden="true" />}
+                  </Link>
+                  {!isLeaf && <DetailLink node={node} />}
+                </div>
               </li>
             );
           })}
         </ul>
-      ) : <p className="taxonomy-branch-empty">{t(current ? "Nhánh này chưa có mục con." : "Không tìm thấy mục phân loại.")}</p>}
+      ) : <p className="taxonomy-branch-empty">{t(isBranch ? "Nhánh này chưa có mục con." : "Không tìm thấy mục phân loại.")}</p>}
       {(page > 1 || result.hasMore) && (
         <nav className="taxonomy-branch-pagination" aria-label={t("Phân trang sơ đồ")}>
           {page > 1 && <Button as={Link} to={pageLocation(page - 1)} variant="outline-success" size="sm">{t("Trang trước")}</Button>}
@@ -159,7 +192,7 @@ export default function TaxonomyExplorerPage() {
             <Link className="ms-3" to="?">{t("Gốc sơ đồ")}</Link>
           </div>
         )}
-        {current?.result && <TaxonomyBranch result={current.result} atRoot={!selectedRank} page={page}
+        {current?.result && <TaxonomyBranch result={current.result} atRoot={!selectedRank && !keyword} page={page}
           pageLocation={pageLocation} />}
       </section>
     </Container>
