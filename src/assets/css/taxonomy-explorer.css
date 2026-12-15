@@ -1,0 +1,160 @@
+.taxonomy-explorer {
+  max-width: 56rem;
+}
+
+.taxonomy-explorer-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  color: #173e2a;
+  font-size: clamp(1.55rem, 4vw, 2.25rem);
+  font-weight: 750;
+}
+
+.taxonomy-explorer-heading h1 svg {
+  color: #228255;
+  font-size: .8em;
+}
+
+.taxonomy-explorer-heading p {
+  color: #536b5c;
+}
+
+.taxonomy-branch-search {
+  max-width: 34rem;
+  margin-bottom: 1rem;
+}
+
+.taxonomy-branch-panel {
+  padding: 1rem;
+  border: 1px solid #dce7df;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.taxonomy-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: .85rem;
+}
+
+.taxonomy-trail li {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.taxonomy-trail svg {
+  flex: none;
+  color: #607b6a;
+  font-size: .65rem;
+}
+
+.taxonomy-branch-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: .65rem;
+  overflow-wrap: anywhere;
+}
+
+.taxonomy-branch-heading h2 {
+  margin: 0;
+  color: #173e2a;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.taxonomy-branch-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.taxonomy-branch-row {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  border-top: 1px solid #e8f0ea;
+}
+
+.taxonomy-branch-link {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: .7rem;
+  padding: .55rem .4rem;
+  border-radius: .5rem;
+  color: #193c29;
+  text-decoration: none;
+}
+
+.taxonomy-branch-link:hover,
+.taxonomy-branch-detail:hover {
+  color: #125837;
+  background: #edf7ef;
+}
+
+.taxonomy-branch-icon {
+  flex: none;
+  box-sizing: content-box;
+  width: .9rem;
+  height: .9rem;
+  padding: .55rem;
+  border-radius: .55rem;
+  background: #e8f4eb;
+  color: #218153;
+}
+
+.taxonomy-branch-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.taxonomy-branch-rank {
+  color: #486a55;
+  font-size: .75rem;
+}
+
+.taxonomy-branch-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: .7rem;
+}
+
+.taxonomy-branch-detail {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .5rem;
+  color: #216b46;
+  font-size: .8rem;
+}
+
+.taxonomy-branch-empty {
+  padding: 1.5rem .5rem;
+  margin: 0;
+  color: #536b5c;
+}
+
+.taxonomy-branch-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-top: 1rem;
+}

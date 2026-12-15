@@ -554,5 +554,17 @@
   "Ví dụ: ven suối": "e.g. stream bank",
   "Nhập công dụng": "Search medicinal uses",
   "Nhập từ khóa ghi chú": "Search record notes",
-  "Ví dụ: trắng": "e.g. white"
+  "Ví dụ: trắng": "e.g. white",
+  "Tra cứu thực vật": "Search plants",
+  "Tìm trong sơ đồ": "Search the taxonomy tree",
+  "Đường dẫn phân loại": "Taxonomy path",
+  "Gốc sơ đồ": "Tree root",
+  "Các mục phân loại": "Taxa",
+  "Xem chi tiết {0}": "View details for {0}",
+  "Nhánh này chưa có mục con.": "This branch has no child taxa.",
+  "Không tìm thấy mục phân loại.": "No taxa found.",
+  "Phân trang sơ đồ": "Taxonomy pages",
+  "Trang trước": "Previous",
+  "Tải lại": "Retry",
+  "Chọn một nhánh để xem cấp con hoặc tìm trực tiếp theo tên.": "Open a branch to see its children, or search by name."
 }
