@@ -1,3 +1,4 @@
+import TaxonomyRankSelect from "../../../components/common/TaxonomyRankSelect";
 import { useLocale } from "../../../i18n/useLocale";
 import PublicImage from "../../../components/common/PublicImage";
 import React, { useState, useEffect, useRef } from "react";
@@ -148,25 +149,7 @@ const HomePage = () => {
               onSubmit={handleSearch}
               className="home-search-form w-100 d-flex align-items-center m-0"
             >
-              {/* <FaSearch className="text-muted ms-4 me-2 fs-5 d-none d-sm-block" /> */}
-
-              <Form.Select
-                aria-label={t("Cấp phân loại")}
-                value={searchRank}
-                onChange={(e) => setSearchRank(e.target.value)}
-                className="border-0 shadow-none fw-bold text-success bg-transparent pe-0 cursor-pointer"
-                style={{ width: "160px", fontSize: "0.9rem" }}
-              >
-                <option value="phylum">{t("Ngành (Phylum)")}</option>
-                <option value="class">{t("Lớp (Class)")}</option>
-                <option value="order">{t("Bộ (Order)")}</option>
-                <option value="family">{t("Họ (Family)")}</option>
-                <option value="genus">{t("Chi")}</option>
-                <option value="species">{t("Loài (Species)")}</option>
-                <option value="variety">{t("Biến thể (Variety)")}</option>
-              </Form.Select>
-
-              {/* <div className="vr mx-2 bg-secondary bg-opacity-25 d-none d-sm-block" style={{ height: '24px' }}></div> */}
+              <TaxonomyRankSelect value={searchRank} onChange={setSearchRank} />
 
               <Form.Control
                 type="search"
@@ -200,12 +183,12 @@ const HomePage = () => {
                 style={{ backgroundColor: "#198754", height: "46px" }}
               >{t("TÌM KIẾM")}</Button>
             </Form>
-            {searchError && (
-              <p id="home-search-error" className="text-white mt-2 mb-0" role="alert">
-                {t("Nhập tên cây, danh pháp hoặc mã để tìm kiếm.")}
-              </p>
-            )}
           </div>
+          {searchError && (
+            <p id="home-search-error" className="text-white mt-2 mb-0" role="alert">
+              {t("Nh?p t?n c?y, danh ph?p ho?c m? ?? t?m ki?m.")}
+            </p>
+          )}
           {/* 
                     <div className="mt-4 d-flex justify-content-center align-items-center flex-wrap gap-2">
                         <span className="text-white-50 small me-2">Gợi ý từ khóa:</span>

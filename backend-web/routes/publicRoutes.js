@@ -36,7 +36,7 @@ router.get("/taxonomy", validatePublicQuery, getTaxonomyList);
 router.post("/taxonomy/compare", validateComparison, getCompareDataTaxonomy);
 router.get("/taxonomy/detail/:id", validatePublicId, validatePublicQuery, getTaxonomyDetail);
 router.post("/taxonomy/detail/:id/view", validatePublicId, validatePublicQuery, incrementTaxonomyView);
-router.get("/taxonomy-tree", validatePublicQuery, getTaxonomyTree);
+router.get("/taxonomy-tree/branches", validatePublicQuery, getTaxonomyTree);
 router.get(
   "/taxonomy-tree/smart-select-options",
   getTaxonomyTreeSmartSelectOptions,

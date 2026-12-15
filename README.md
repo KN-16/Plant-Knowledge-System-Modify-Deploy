@@ -27,7 +27,7 @@ Chuẩn bị PostgreSQL có schema và dữ liệu PlantDB, rồi cấu hình k�
 docker compose up -d --build
 ```
 
-Mở `http://localhost` để sử dụng PlantDB. Endpoint `/api/public/health` kiểm tra phản hồi của dịch vụ và gửi truy vấn giữ kết nối PostgreSQL ở nền với tối đa bốn lượt trong mỗi cửa sổ 10 phút trên mỗi tiến trình.
+Mở `http://localhost` để sử dụng PlantDB.
 
 ## Tài liệu hệ thống gốc
 

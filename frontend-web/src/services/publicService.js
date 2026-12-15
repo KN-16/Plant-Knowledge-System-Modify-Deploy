@@ -64,7 +64,7 @@ const publicService = {
     return res.data;
   },
   getTaxonomyTree: async (params, signal) => {
-    const res = await api.get("/public/taxonomy-tree", { params, signal });
+    const res = await api.get("/public/taxonomy-tree/branches", { params, signal });
     return res.data;
   },
   getVarietyDetail: async (id, signal) => {

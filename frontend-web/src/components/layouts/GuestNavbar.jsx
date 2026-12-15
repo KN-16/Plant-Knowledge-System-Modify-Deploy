@@ -1,31 +1,13 @@
 import { createElement, useRef, useState } from "react";
-import { Button, Container, Form, InputGroup, Nav, Navbar, NavDropdown } from "react-bootstrap";
+import { Button, Container, Form, Nav, Navbar, NavDropdown } from "react-bootstrap";
 import {
-  FaBookOpen, FaGlobe, FaHome, FaLayerGroup, FaLeaf, FaPagelines,
-  FaProjectDiagram, FaSearch, FaSeedling, FaSitemap, FaSpa, FaTree,
+  FaBookOpen, FaGlobe, FaHome, FaLeaf, FaProjectDiagram, FaSearch,
 } from "react-icons/fa";
 import { Link, NavLink, createSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useLocale } from "../../i18n/useLocale";
 
-const rankGroups = [
-  {
-    heading: "Đơn vị mẫu vật và cấp loài",
-    ranks: [
-      ["variety", "Biến thể", "Danh mục Biến thể / Giống cây", FaSeedling],
-      ["species", "Loài", "Danh mục Loài thực vật", FaLeaf],
-    ],
-  },
-  {
-    heading: "Hệ thống phân loại thực vật",
-    ranks: [
-      ["genus", "Chi", "Danh mục Chi thực vật", FaSpa],
-      ["family", "Họ", "Danh mục Họ thực vật", FaTree],
-      ["order", "Bộ", "Danh mục Bộ thực vật", FaPagelines],
-      ["class", "Lớp", "Danh mục Lớp thực vật", FaLayerGroup],
-      ["phylum", "Ngành", "Danh mục Ngành thực vật", FaSitemap],
-    ],
-  },
-];
+import TaxonomyRankSelect from "../common/TaxonomyRankSelect";
+import { rankGroups } from "../common/taxonomyRanks";
 
 const languages = [["vi", "Tiếng Việt"], ["en", "English"]];
 
@@ -111,14 +93,8 @@ export default function GuestNavbar() {
           </Nav>
           {pathname !== "/" && (
             <Form noValidate role="search" onSubmit={submit} className="guest-quick-search mx-lg-3 my-2 my-lg-0">
-              <InputGroup className="guest-navbar-search">
-                <Form.Select value={rank} aria-label={t("Cấp phân loại")} onChange={(event) => setRank(event.target.value)}>
-                  {rankGroups.map(({ heading, ranks }) => (
-                    <optgroup key={heading} label={t(heading)}>
-                      {ranks.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-                    </optgroup>
-                  ))}
-                </Form.Select>
+              <div className="guest-navbar-search">
+                <TaxonomyRankSelect value={rank} onChange={setRank} />
                 <Form.Control ref={input} type="search" value={search} maxLength={120} required
                   aria-label={t("Tên cây hoặc danh pháp")} placeholder={t("Tên cây, danh pháp hoặc mã")}
                   aria-invalid={invalid || undefined}
@@ -132,7 +108,7 @@ export default function GuestNavbar() {
                 <Button type="submit" variant="success" aria-label={t("Tìm kiếm")}>
                   <FaSearch aria-hidden="true" />
                 </Button>
-              </InputGroup>
+              </div>
               {invalid && <div id="nav-search-error" className="text-danger small mt-1" role="alert">
                 {t("Nhập tên cây, danh pháp hoặc mã để tìm kiếm.")}
               </div>}
