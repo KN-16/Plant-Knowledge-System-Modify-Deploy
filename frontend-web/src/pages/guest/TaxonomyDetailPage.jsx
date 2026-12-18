@@ -217,13 +217,9 @@ const TaxonomyDetailPage = () => {
   // Xử lý tiền dựng URL hình ảnh bản scan trang sách thầy Hộ
   const hoDatum = entity.HoSpeciesDatum;
   const pageImageObj = hoDatum?.page_image;
-  const bookScanUrl = pageImageObj
-    ? pageImageObj.is_external
-      ? pageImageObj.url
-      : `${backendUrl}${pageImageObj.url}`
-    : null;
+  const bookScanUrl = pageImageObj?.url ? resolvePublicImage(pageImageObj.url, backendUrl) : null;
   const bookPreviewUrl = !pageImageObj?.is_external && pageImageObj?.url?.startsWith("/uploads/books/")
-    ? `${backendUrl}${pageImageObj.url.replace("/uploads/books/", "/uploads/book-previews/")}`
+    ? resolvePublicImage(pageImageObj.url.replace("/uploads/books/", "/uploads/book-previews/"), backendUrl)
     : bookScanUrl;
 
   const leafModelname =
@@ -885,7 +881,11 @@ const TaxonomyDetailPage = () => {
                                     height: "150px",
                                     border: "1px solid #e2e8f0",
                                   }}
-                                  onClick={() => setEnlargedImage(bookScanUrl)}
+                                  onClick={() => setEnlargedImage({
+                                    src: bookScanUrl,
+                                    previewSrc: bookPreviewUrl,
+                                    alt: t("Bản scan sách thầy Hộ"),
+                                  })}
                                   title={t("Nhấp để xem bản scan độ phân giải cao")}
                                 >
                                   <PublicImage
